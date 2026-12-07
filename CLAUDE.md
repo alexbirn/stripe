@@ -33,7 +33,8 @@ shows a customer picking one of three plans (monthly or annual), subscribing thr
 ## Stripe ground rules
 
 - Always use the **Checkout Sessions API** (`mode: 'subscription'`). It's a hard requirement.
-- Check Stripe behaviour against current docs (docs.stripe.com) via a web fetch, not memory. The API
+- Check Stripe behaviour against current docs, not memory. Use the `stripe:stripe-docs` skill (fall back to a web
+  fetch of docs.stripe.com), and `stripe:stripe-best-practices` when planning or reviewing Stripe code. The API
   and SDK change often; note the API version you relied on.
 - Never trust the client for price or amount. The server maps a plan/interval choice to a Stripe Price.
 - The success page must reflect the **real** session state (read from Stripe server-side), not just a redirect.
@@ -41,7 +42,7 @@ shows a customer picking one of three plans (monthly or annual), subscribing thr
 ## Conventions
 
 - **Never commit** (global rule, enforced by hook). Leave changes uncommitted and say what's ready to stage.
-- Branches: `feature/BULU-<n>-short-desc` off `main`. Commit messages (the user writes them): `BULU-<n>: <summary>`.
+- Branches: `feature/BULU-<n>-short-desc` cut from `Develop`, merged back to `Develop`; `Develop` → `main` for releases (D-15). Commit messages (the user writes them): `BULU-<n>: <summary>`.
 - GitHub (`gh` is installed). PRs are optional for a solo take-home; `/story-pr` still produces the text.
 - Small, readable code over abstractions. No new dependency without a one-line reason in the plan.
 

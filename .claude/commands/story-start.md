@@ -54,7 +54,7 @@ any new decisions to `docs/decisions.md`.
 
 ## 6. Branch
 
-Propose `feature/<key>-short-desc`. Report `git branch --show-current` and `git status --short`. **Ask**
+Propose `feature/<key>-short-desc`. Branch from `Develop` (D-15). Report `git branch --show-current` and `git status --short`. **Ask**
 before creating it. If the tree is dirty, stop and report it (don't stash). Then run
 `git checkout -b <branch>`. Never commit or push.
 

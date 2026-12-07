@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: **Draft for approval** (2026-12-06). Architecture in `docs/architecture.md`. Each story below is the input
+Status: **Approved** (2026-12-06). Architecture in `docs/architecture.md`. Each story below is the input
 to `/story-start` (paste the block). Estimates are **your** time (review, Dashboard setup and verification included),
 not agent time.
 

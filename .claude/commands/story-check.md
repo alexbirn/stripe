@@ -11,7 +11,7 @@ before the user commits. **Read-only by default:** propose fixes and apply them 
 ## 1. Scope
 
 Read `spec.md`, `<key>.plan.md`, `progress.md`. Run `git branch --show-current`, `git status --short`,
-`git diff main --stat`. Flag changed files that aren't in the plan's file checklist, planned files that are
+`git diff Develop --stat`. Flag changed files that aren't in the plan's file checklist, planned files that are
 missing, and accidental files (`dist/`, `.env`, logs, editor files).
 
 ## 2. Mechanical checks

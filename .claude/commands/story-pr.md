@@ -10,7 +10,7 @@ open the PR.** The user does that (the global rule is enforced by a hook).
 
 ## Inputs
 
-`spec.md`, `<key>.plan.md`, `progress.md` (including the latest `/story-check` result), `git diff main --stat`
+`spec.md`, `<key>.plan.md`, `progress.md` (including the latest `/story-check` result), `git diff Develop --stat`
 and the diff. If the latest `/story-check` has unresolved issues, list them first and ask whether to continue.
 
 ## Output

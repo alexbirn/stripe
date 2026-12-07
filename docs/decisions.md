@@ -61,26 +61,44 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
 - **Why:** the Portal shows the whole subscription lifecycle for about 20 minutes of work. Everything else adds surface without
   changing what the meeting would discuss.
 
-## D-9 · 2026-12-06 · Proposed: Prices live in Stripe, addressed by lookup keys, created by a seed script
+## D-9 · 2026-12-06 · Accepted: Prices live in Stripe, addressed by lookup keys, created by a seed script
 
 - **Decision:** 3 Products × 2 Prices (monthly, annual), with lookup keys such as `bulu_standard_annual`. Amounts shown in the
   UI come from Stripe (`GET /api/plans`), and marketing copy comes from `src/shared/plans.ts`. `npm run seed` creates them idempotently.
 - **Alternatives:** hardcoded Price IDs in env (they break across accounts); hardcoded display amounts (can drift from what's charged).
 - **Why:** one source of truth for money, and reviewers can reproduce the demo on their own test keys.
 
-## D-10 · 2026-12-06 · Proposed: No webhooks in scope
+## D-10 · 2026-12-06 · Accepted: No webhooks in scope
 
 - **Why:** the brief's flow doesn't need them. The success page retrieves the session server-side (`status === 'complete'`),
   as Stripe's embedded guide shows. With no database (D-5) there's nothing to provision. The note will say that production
   access provisioning belongs on `checkout.session.completed` / `customer.subscription.*`.
 
-## D-11 · 2026-12-06 · Proposed: The Portal is reached through the Checkout Session id
+## D-11 · 2026-12-06 · Accepted: The Portal is reached through the Checkout Session id
 
 - **Decision:** `POST /api/portal-sessions {sessionId}` retrieves the session server-side and opens the portal for its customer.
 - **Trade-off:** whoever holds the `session_id` URL can open that customer's portal. This is acceptable for a test-mode demo
   with no auth (D-5). In production the customer would come from the authenticated user. Called out in the note.
 
-## D-12 · 2026-12-06 · Proposed: Deploy a walking skeleton first
+## D-12 · 2026-12-06 · Accepted: Deploy a walking skeleton first
 
 - **Why:** hosting surprises (build args, secrets, health checks) show up on hour one instead of the last hour, and every story
   after that is verified on the live URL the reviewers will use.
+
+## D-13 · 2026-12-06 · Accepted: The publishable key is committed in `fly.toml [build.args]` (BULU-1)
+
+- **Why:** Vite inlines `VITE_STRIPE_PUBLISHABLE_KEY` at build time, and fly build args reach only the build. Publishable keys
+  are public by design, so committing it means a plain `fly deploy` always produces a working build. The secret key lives only
+  in `fly secrets`.
+- **Rejected:** a runtime `/api/config` endpoint (more code for little gain); `--build-arg` on every deploy (easy to forget,
+  and checkout breaks silently).
+
+## D-14 · 2026-12-06 · Accepted: One always-on Machine in `iad` (BULU-1)
+
+- **Decision:** `fly launch --ha=false` and `min_machines_running = 1`.
+- **Why:** reviewers never hit a cold start. US East matches US customers (D-7). A few dollars a month buys a better first
+  impression. Scale down after the review. fly's default would be 2 machines, giving a demo redundancy it doesn't need.
+
+## D-15 · 2026-12-06 · Accepted: Feature branches off `Develop` (BULU-1)
+
+- **Decision:** `feature/BULU-n-*` is cut from `Develop` and merged back to `Develop`. `Develop` is merged to `main` for releases. This mirrors the S3ALE flow.

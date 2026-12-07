@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **Draft for approval** (2026-12-06). Decisions referenced as D-n live in `docs/decisions.md`.
+Status: **Approved** (2026-12-06). Decisions referenced as D-n live in `docs/decisions.md`.
 Stripe facts checked against docs.stripe.com on 2026-12-06 (build-subscriptions embedded and hosted guides,
 Checkout Sessions create reference, payment-method support, Customer Portal integration).
 
