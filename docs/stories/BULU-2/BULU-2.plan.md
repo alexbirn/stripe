@@ -1,5 +1,5 @@
 # BULU-2: Stripe catalog + plans API — Implementation Plan
-Status: Draft
+Status: Approved (2026-12-06)
 Execution tracking: this plan (no OpenSpec)
 
 ## Source & derivation

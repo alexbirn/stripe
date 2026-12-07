@@ -1,0 +1,50 @@
+// Plan identity only: ids, lookup keys and display order. Copy and amounts live in Stripe (D-16).
+
+/** Display order on the pricing page. */
+export const PLAN_IDS = ['basic', 'standard', 'premium'] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
+
+export const INTERVALS = ['monthly', 'annual'] as const;
+export type Interval = (typeof INTERVALS)[number];
+
+/** The Stripe `recurring.interval` behind each billing option. */
+export const STRIPE_INTERVAL = { monthly: 'month', annual: 'year' } as const satisfies Record<Interval, string>;
+
+export const CURRENCY = 'usd';
+
+export const RECOMMENDED_PLAN: PlanId = 'standard';
+
+/** The Stripe Price lookup key for a plan and interval, e.g. `bulu_basic_monthly`. */
+export function lookupKey(plan: PlanId, interval: Interval): string {
+  return `bulu_${plan}_${interval}`;
+}
+
+/** All six lookup keys, in display order. */
+export const LOOKUP_KEYS: readonly string[] = PLAN_IDS.flatMap((plan) =>
+  INTERVALS.map((interval) => lookupKey(plan, interval)),
+);
+
+/** An amount in the currency's smallest unit (cents). */
+export interface Money {
+  amount: number;
+  currency: typeof CURRENCY;
+}
+
+export interface Plan {
+  id: PlanId;
+  name: string;
+  description: string;
+  features: string[];
+  recommended: boolean;
+  prices: Record<Interval, Money>;
+}
+
+/** `GET /api/plans` */
+export interface PlansResponse {
+  plans: Plan[];
+}
+
+/** The body of every `/api` error response. */
+export interface ApiError {
+  error: { code: string; message: string };
+}
