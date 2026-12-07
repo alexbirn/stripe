@@ -18,7 +18,7 @@ missing, and accidental files (`dist/`, `.env`, logs, editor files).
 
 - `npm run typecheck`, `npm run build`, plus `npm test` / `npm run lint` if those scripts exist.
 - **Secrets:** grep the diff for `sk_test_`, `sk_live_`, `whsec_`, `rk_`. Any hit outside placeholder text (`sk_test_...`) is a blocker.
-  Confirm `STRIPE_SECRET_KEY` is only read in `src/server/`.
+  Confirm `STRIPE_SECRET_KEY` is only read in `src/server/` and the local seed script (`scripts/`), never in `src/client/`.
 - **Trust boundary:** the client sends a plan/interval choice, never a price amount or an arbitrary Price ID the
   server passes through unchecked.
 - No leftover `console.log` debugging, TODOs without an owner, or dead code from earlier iterations.

@@ -21,7 +21,8 @@ shows a customer picking one of three plans (monthly or annual), subscribing thr
 |---|---|
 | `src/client/` | React 19 + Vite + TypeScript. The UI. Only the **publishable** key (`VITE_STRIPE_PUBLISHABLE_KEY`). |
 | `src/server/` | Express 5 + TypeScript. Exists only for calls that need `STRIPE_SECRET_KEY`. Keep it thin. Serves `dist/client` in production. |
-| `src/shared/` | Types and config used by both sides (e.g. the plan catalog shape). |
+| `src/shared/` | Types and config used by both sides (plan ids, lookup keys, display order: no copy, no amounts; D-16). |
+| `scripts/` | Local-only CLI scripts (e.g. `npm run seed`). May read `STRIPE_SECRET_KEY`; refuse `sk_live_`. |
 | `docs/` | Brief, decisions, roadmap, stories (committed). |
 
 - Node ≥ 22.9, npm. Dev: `npm run dev` (Vite :5173 proxies `/api` → Express :4242).

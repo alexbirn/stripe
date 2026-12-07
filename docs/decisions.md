@@ -102,3 +102,24 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
 ## D-15 · 2026-12-06 · Accepted: Feature branches off `Develop` (BULU-1)
 
 - **Decision:** `feature/BULU-n-*` is cut from `Develop` and merged back to `Develop`. `Develop` is merged to `main` for releases. This mirrors the S3ALE flow.
+
+## D-16 · 2026-12-06 · Accepted: Plan copy lives in Stripe Products (BULU-2)
+
+- **Decision:** the seed writes `name`, `description` and `marketing_features` onto each Product, and `/api/plans` reads them from
+  Stripe. The shared module holds only plan ids, lookup keys, display order and the `recommended` flag. The seed's catalog
+  definition (amounts and copy) is seed-only input and is never bundled into the client.
+- **Why:** Stripe is the system of record (D-5), and "edit a plan in the Dashboard and the site updates with no deploy" is a demo
+  point alongside D-7.
+- **Rejected:** copy in `src/shared/plans.ts`, which would let the Dashboard and the site disagree.
+
+## D-17 · 2026-12-06 · Accepted: The seed reconciles price changes by replace-and-archive (BULU-2)
+
+- **Decision:** when an amount changes, create a new Price with `transfer_lookup_key: true` and archive the old one.
+- **Why:** Price amounts are immutable, and this is Stripe's documented approach (docs.stripe.com/products-prices/manage-prices).
+  Existing subscriptions keep their price. **Rejected:** failing on drift.
+
+## D-18 · 2026-12-06 · Accepted: API errors are a JSON `{error:{code,message}}` shape (BULU-2)
+
+- **Decision:** `/api/plans` returns 503 when the catalog is incomplete or Stripe fails, and serves a stale cache instead when one
+  exists. Unknown `/api/*` routes return a JSON 404.
+- **Why:** never render a plan without a real price. Errors stay machine-readable for the client.
