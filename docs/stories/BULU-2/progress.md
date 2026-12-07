@@ -117,6 +117,103 @@ AC-6 still rests on the TTL unit test. U4 (Dashboard edit rehearsal) is optional
   - `npm test` **26/26**, with 3 new tests: product mismatch → incomplete, retry backoff, shared in-flight fetch;
   - local `/api/plans` with the product check is byte-identical to the previous live response, so the seeded catalog passes the check.
 
+## 2026-12-06: Live re-check after the fix deploy
+
+- Fixes committed by the user (2445f5b). `main`, `Develop` and the story branch all point at 2445f5b, which is pushed.
+- Live:
+  - `/api/health` 200;
+  - `/api/plans` 200 in 0.24s, **byte-identical** to local (the seeded catalog passes the D-19 product check);
+  - `/api/nope` 404 JSON;
+  - `/` 200 `text/html`.
+- Not verifiable from the responses: a healthy catalog looks the same before and after the fix. The fly CLI isn't on this shell's PATH, so the
+  deployed `auto_stop_machines = "off"` wasn't confirmed here.
+
 ## Next
 
-User: commit, merge to `Develop`/`main`, `fly deploy`. Then re-check live, and `/story-pr BULU-2`.
+`/story-pr BULU-2`.
+
+## 2026-12-06: PR text
+
+The story was already merged by fast-forward into `Develop` and `main` (2445f5b, pushed). This text is for the record and for an optional
+retrospective PR. Only this file is left to commit.
+
+### Commit message
+
+```text
+BULU-2: Record story check, code-review fixes and PR text
+
+Adds the G2/G3 verification evidence, the /story-check result, the code-review
+fix log and the live re-check after the fix deploy.
+```
+
+### PR title
+
+`BULU-2: Stripe catalog seed and /api/plans`
+
+### PR description
+
+```markdown
+## Summary
+Bulu's 3 plans × monthly/annual now live in Stripe and are served by `GET /api/plans`. One idempotent command creates the catalog
+in any test account. Plan copy is edited in the Stripe Dashboard and shows on the site within 5 minutes, with no deploy.
+
+## Changes
+- **Shared** (`src/shared/plans.ts`): plan ids and display order, intervals, `lookupKey()`, `productId()`, response types. No copy and no amounts (D-16).
+- **Seed** (`scripts/`):
+  - `npm run seed` refuses non-test keys before any Stripe call.
+  - A pure `reconcile()` diffs the catalog against Stripe. It creates, updates copy, replaces and archives a Price whose amount changed (D-17), or reports "unchanged".
+  - It prints a 9-row result table.
+- **Server** (`src/server/`):
+  - Stripe client pinned to `2026-11-18.endive`, with a 10s timeout and 1 retry.
+  - `GET /api/plans`: one `prices.list` by lookup key with the product expanded, a 5-min TTL cache, a shared in-flight fetch, and the stale catalog on
+    failure (30s retry backoff), otherwise a 503 JSON.
+  - Each Price must belong to its plan's Product (D-19).
+  - JSON 404 for unknown `/api/*` routes, and a JSON error handler (D-18).
+- **Tooling:** `vitest` (dev dep), `npm test`, `tsconfig.scripts.json` in `npm run typecheck`. `fly.toml`: always-on Machine (`auto_stop_machines = "off"`), corrected key comment.
+- **Docs:** D-16–D-19, README (`npm run seed`, env vars), `CLAUDE.md` layout (`scripts/`), story spec/plan/progress.
+
+## Decisions
+- D-16: plan copy lives in Stripe Products, and the repo keeps only identifiers.
+- D-17: amount changes use replace-and-archive with `transfer_lookup_key`.
+- D-18: `{error:{code,message}}` JSON errors. 503 / stale cache for the catalog, with a bounded wait on Stripe (amended after code review).
+- D-19: a plan's Prices must belong to its own Product (from code review).
+
+## How to test
+- `.env` with `STRIPE_SECRET_KEY=sk_test_...` (a test-mode key), then `npm install`
+- `npm run seed` → 9 rows created. Run it again → 9 rows unchanged
+- `npm run dev`, then `curl localhost:4242/api/plans` → 3 plans in basic/standard/premium order, amounts in cents, no `price_`/`prod_` ids
+- `curl localhost:4242/api/nope` → 404 JSON
+- `STRIPE_SECRET_KEY=sk_live_x npm run seed` → refuses and exits 1
+- `npm run typecheck && npm test && npm run build` → 26 tests pass
+- Live: `curl https://bulu-demo.fly.dev/api/plans`
+
+## Acceptance criteria
+- [x] AC-1 Seed creates 3 Products + 6 Prices: verified by a unit test (empty → 9 creates) and a read-only check of the account (3 products, 2 prices each)
+- [x] AC-2 Second run changes nothing: verified by a unit test and a dry-run `reconcile()` against the live account (9/9 unchanged)
+- [x] AC-3 Drift reconciled: verified by unit tests (amount → replace, copy → update) and a review of the apply step (no live drift run, so no archived Prices pile up)
+- [x] AC-4 Live-key guard: verified by unit tests and an `sk_live_fake` run that exited 1 with no Stripe call
+- [x] AC-5 Plans API shape and values: verified by mapper tests and a field-by-field comparison with `prices.list` (0 mismatches)
+- [x] AC-6 Dashboard edits flow through: verified by the TTL expiry unit test (the U4 Dashboard rehearsal is optional)
+- [x] AC-7 Explicit errors: verified by cache tests (stale, backoff, shared fetch, no cache → throws), a 503 with an invalid key, and a JSON 404 locally and live
+- [x] AC-8 Live matches local: verified because live `/api/plans` is byte-identical to local, before and after the fix deploy
+
+## Screenshots
+No UI changes (pricing UI is BULU-3).
+```
+
+### Note material
+
+- **Built:** Stripe is the single source of truth for both price and plan copy. A one-command idempotent seed recreates the catalog in any test
+  account, and Dashboard edits reach the site without a deploy.
+- **Judgment calls:**
+  - Prices are found by lookup key and never sent to the client.
+  - Amount changes are reconciled by replace-and-archive, not by failing.
+  - A stale catalog is preferred over an error.
+  - After code review, the API refuses a Price that isn't on its own plan's Product, so the page can never show one plan and bill another.
+- **AI use:**
+  - The spec and plan were made with `/story-start` and `/story-plan` (problem-framing, assumption, context and quality-attribute lenses; Stripe facts checked against
+    docs.stripe.com plus read-only API probes).
+  - `plinth-tech-lead` → `plinth-no-java` implemented G1 test-first. The main session re-ran every check and verified live against Stripe.
+  - `/code-review` found 8 issues. The user accepted 5 and deferred 2 (an orphaned Price on a failed archive; the malformed-JSON 400 moves to BULU-4).
+    One was the user's to do (push `main`).
+  - The user ran the seed against the account by hand, not the agent.

@@ -134,3 +134,44 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
 - **Why:** lookup keys can be moved in the Dashboard. Without the check, one plan's copy could sit next to another plan's price, and
   Checkout (BULU-4) would bill for something other than what the page showed.
 - **Rejected:** trusting the lookup key alone.
+
+## D-20 · 2026-12-06 · Accepted: Bulu's identity is "night + coral" (BULU-3)
+
+- **Palette:**
+  - background `#0E0B1F`, card surface `#1A1533`;
+  - text `#F4F1FF`, muted text `#A9A3C7`;
+  - coral accent `#FF6B5A` for actions and the recommended plan;
+  - amber focus ring `#FFD166`.
+- **Tokens:** all colors, spacing, radii and type sizes are CSS variables in one tokens file.
+- **Font:** one open-license variable font, self-hosted as woff2. No CDN and no new npm dependency.
+- BULU-4 sets the Stripe Dashboard Branding to the same colors.
+- **Why:** the dark theme reads as "streaming" at a glance, and coral is clearly not Hulu's green. A self-hosted font gives the same look on
+  every device without a third-party request.
+- **Rejected:** a light theme with violet; the system font stack, which renders differently per OS; a UI kit, which looks generic.
+
+## D-21 · 2026-12-06 · Accepted: Prices lead with what is charged, and savings are never overstated (BULU-3)
+
+- **Decision:**
+  - The main price for an interval is the amount that interval bills ("$89.99/year").
+  - Annual also shows the monthly equivalent and the dollar saving against 12 monthly payments, computed from the live amounts.
+  - The percentage is rounded **down**: 16.6% shows as "Save 16%".
+  - The client holds no amounts.
+- **Why:** an honest checkout is a Stripe value and a trust signal. The roadmap's "~17%" would round 16.6% up.
+
+## D-22 · 2026-12-06 · Accepted: BULU-3 owns routing and the `/checkout` order summary (BULU-3)
+
+- **Decision:**
+  - `react-router` handles `/`, `/checkout` and a not-found view.
+  - The interval lives in the URL (`/?interval=annual`), so links, Back and "Change plan" keep it.
+  - `/checkout` checks `plan` and `interval` against `/api/plans` for **display only**. BULU-4 validates them again server-side before
+    creating a Checkout Session.
+- **Why:** the live site never has a dead end between stories, and BULU-4 only adds the payment form.
+
+## D-23 · 2026-12-06 · Accepted: A custom picker, not Stripe's Pricing Table (BULU-3)
+
+- **Why:**
+  - The Pricing Table sends customers to Stripe-hosted Checkout and documents no embedded mode (docs.stripe.com/payments/checkout/pricing-table,
+    read 2026-12-06), which conflicts with D-6.
+  - It creates the Checkout Sessions itself, so the demo wouldn't show our own Checkout Sessions API integration.
+  - Its layout can't be controlled.
+- **Noted for the demo:** it's the right no-code choice for a business without engineers.
