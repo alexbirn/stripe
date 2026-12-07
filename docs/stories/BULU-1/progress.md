@@ -58,6 +58,17 @@ The main session reviewed every file afterwards.
   the two variables inline. The `!.env.example` exceptions were dropped from `.gitignore`/`.dockerignore`, and `CLAUDE.md` and
   `/story-check` wording were updated. T4's webhook-secret cleanup is moot.
 
+## 2026-12-06: G2 (manual), U2 `fly launch`
+
+- App `bulu-demo` was created (A1 resolved: the name was free). Hostname `bulu-demo.fly.dev`.
+- **Surprise:** despite `--copy-config`, launch rewrote `fly.toml`. It dropped `[build.args]` and our comments, and changed quotes and
+  key order. It also generated `.github/workflows/fly-deploy.yml` (auto-deploy on push to main).
+  The main session restored the committed `fly.toml` with `git checkout`. The workflow is pending the user's decision (CI is out
+  of scope in the spec). The README setup order is now: launch → restore `fly.toml` → paste the publishable key.
+- **U3 surprise:** `fly secrets import` rejected `"﻿STRIPE_SECRET_KEY"`. `.env` has no BOM (first bytes checked); PowerShell added
+  it when piping to a native exe because `$OutputEncoding` was UTF-8 with a BOM. Fix: `$OutputEncoding = [System.Text.UTF8Encoding]::new($false)`
+  before the pipe. Added to the README's step 3.
+
 ## Next
 
 1. The user commits the G1 changes.

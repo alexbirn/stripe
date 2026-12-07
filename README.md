@@ -23,14 +23,16 @@ Live at **https://bulu-demo.fly.dev**: one always-on Machine in `iad`, built fro
 
 One-time setup (PowerShell, with `flyctl` logged in):
 
-1. In `fly.toml`, replace the `VITE_STRIPE_PUBLISHABLE_KEY` placeholder with your test **publishable** key (it is public by design).
-2. Create the app from the committed config, then check that launch didn't rewrite it:
+1. Create the app. `fly launch` regenerates `fly.toml` (dropping `[build.args]`) and adds a GitHub workflow, so restore the
+   committed config and delete the workflow afterwards:
    ```powershell
    fly launch --no-deploy --copy-config --name bulu-demo --region iad --no-db --ha=false
-   git diff fly.toml
+   git checkout -- fly.toml; Remove-Item -Recurse .github
    ```
+2. In `fly.toml`, replace the `VITE_STRIPE_PUBLISHABLE_KEY` placeholder with your test **publishable** key (it is public by design).
 3. Store the secret key as a fly secret, piped from `.env` so it never shows on screen or in shell history:
    ```powershell
+   $OutputEncoding = [System.Text.UTF8Encoding]::new($false)   # else PowerShell may prepend a BOM to the secret name
    Select-String -Path .env -Pattern '^STRIPE_SECRET_KEY=' | ForEach-Object Line | fly secrets import --stage
    ```
 4. Deploy: `fly deploy --ha=false`

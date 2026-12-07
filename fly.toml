@@ -5,7 +5,7 @@ primary_region = "iad"
 [build.args]
   # The publishable key is public by design and Vite inlines it at build time, so it lives here (D-13).
   # Paste your real pk_test_ key over the placeholder. The secret key goes in `fly secrets`, never here.
-  VITE_STRIPE_PUBLISHABLE_KEY = "pk_test_REPLACE_WITH_YOUR_PUBLISHABLE_KEY"
+  VITE_STRIPE_PUBLISHABLE_KEY = "pk_test_51Ujq0E8stY5YlWq1x24kqNH2dlmEEq60aA9030tDBcYn8YGuwiLFJnpjYKVIbeWZJESgTCemAXZrna2TA32jJIVW00pnE5MRzY"
 
 [env]
   NODE_ENV = "production"
