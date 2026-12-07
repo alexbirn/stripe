@@ -74,7 +74,48 @@
   - extra tokens (`--color-surface-raised`, `--color-border`, `--color-accent-hover`, `--color-highlight-bg`, type sizes).
 - **Not yet verified:** anything visual in a real browser (G3/T8).
 
+## 2026-12-06: G2 (user)
+
+- The user reviewed locally, committed G1 (24ad03f) and ran `fly deploy`.
+
+## 2026-12-06: G3 (T8 browser verification, live)
+
+Run on https://bulu-demo.fly.dev with Claude in Chrome, in the main session.
+- **Viewport:** the window couldn't be resized and stayed at 1920 px wide, so the exact widths (375, 1280, plus 320) were checked in same-origin iframes of the live site.
+- **Loading and error states:** no network throttling was available, so they were produced by overriding `fetch` for `/api/plans` inside an iframe. The server wasn't touched.
+- **Screenshots:** `docs/stories/BULU-3/screenshots/`.
+
+| Check | AC | Result |
+|---|---|---|
+| (a) `/`: order, copy, amounts vs live `/api/plans`, "Most popular", monthly default | AC-1 | Basic/Standard/Premium; $8.99/$14.99/$19.99 = API; only Standard badged; 1 `h1`; Manrope loaded; no console errors. Price, feature and button rows aligned (same y on all 3 cards) |
+| (a) Annual | AC-2 | $89.99/$149.99/$199.99 per year; "$7.50/month · Save $17.89 a year", "$12.50 · $29.89", "$16.67 · $39.89"; switch "Save 16%"; URL `/?interval=annual`; buttons don't move |
+| (b) Choose → summary → Change plan → Back | AC-3 | `/checkout?plan=standard&interval=annual`: "Bulu Standard", "$149.99 billed yearly", equivalent + saving, features. Change plan → `/?interval=annual` with Annual checked, scrolled to top. Back → the picker on Annual |
+| (c) Bad links (fresh loads) | AC-4 | `plan=gold`, `interval=weekly`, `plan=BASIC`, bare `/checkout` → "That plan isn't available", 0 prices, "See plans" |
+| (d) Loading (fetch delayed 2.5s) | AC-5 | 3 placeholders, 0 prices, 0 links, `aria-busy=true`. **Placeholder 445 px vs card 449 px tall: a 4 px shift** (issue 2) |
+| (e) Error (503 and network failure) | AC-6 | `/` and `/checkout`: "Plans are temporarily unavailable." + Try again; no cards, prices or badge. Try again → plans / summary render |
+| (f) Keyboard/a11y | AC-7 | Tab 1 → visible skip link; amber ring on the switch and the buttons; → arrow selects Annual; Enter on "Choose Basic" opens the summary. Buttons night on coral; no `aria-label`; reduced-motion rule present |
+| (g) 375 px / 1280 px | AC-8 | 375: stacked, no horizontal scroll, nothing overflowing. 1280: 3 × 347 px cards, price and button offsets identical. **320 px (beyond the AC): the switch (305 px) overflows → horizontal scroll** (issue 1) |
+| (h) `/nope` | AC-9 | Branded "Page not found" + "See plans"; title "Bulu · Page not found" |
+| (i) Live direct load | AC-10 | Fresh load of `/checkout?plan=premium&interval=monthly` → Premium summary "$19.99 billed monthly". All of the above ran on the live URL |
+
+**Polish issues found (none fail an AC outright):**
+1. Below about 340 px the billing switch overflows the page.
+2. The loading placeholder is 4 px shorter than a real card (AC-5 "doesn't jump").
+3. The page content shifts about 6 px sideways between `/` (scrollbar) and `/checkout` (no scrollbar); `scrollbar-gutter: stable` fixes it.
+
+## 2026-12-06: G3 polish fixes (issues 1–3, approved by the user)
+
+- **(1)** `.toggle` gets `max-width: 100%`, and options use `--space-3` inline padding at ≤ 400 px. The switch is 257 px at 320/375 px, with no horizontal scroll at 320 px.
+- **(2)** The placeholder now matches the card it stands in for:
+  - lines are exactly one body line (the margins derive from `--leading-normal`, and a grid parent stops them collapsing);
+  - the title is the plan name's line box;
+  - side by side (≥ 900 px), the header reserves the badge height and the description reserves two lines (`skeleton--wide-only`).
+  - Measured locally: at 1280 px the placeholder vs card is 448.5 vs 448.6 px with identical row offsets, monthly and annual; the footer doesn't move.
+  - At 375/320 px the first card (in view) matches exactly. Later cards grow below the fold when the real copy loads.
+- **(3)** `html { scrollbar-gutter: stable; }`
+- typecheck and build pass; `npm test` 52/52. Screenshot: `screenshots/07-narrow-320-375-after-fixes.jpg`.
+- **Needs:** commit + `fly deploy`, then a quick live re-check.
+
 ## Next
 
-G2/U1 (user): `npm run dev` → review http://localhost:5173 (look, copy, the interpretations above), ask for tweaks, then commit G1 and `fly deploy`.
-Then G3/T8 browser verification in the main session.
+User: commit + `fly deploy`. Then the live re-check, `/code-review`, `/story-check BULU-3`, `/story-pr BULU-3`.

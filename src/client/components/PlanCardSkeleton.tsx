@@ -7,7 +7,7 @@ export function PlanCardSkeleton() {
       </div>
       <div className="plan-card__description">
         <span className="skeleton skeleton--line" />
-        <span className="skeleton skeleton--line skeleton--short" />
+        <span className="skeleton skeleton--line skeleton--short skeleton--wide-only" />
       </div>
       <div className="price">
         <span className="skeleton skeleton--price" />
