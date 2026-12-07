@@ -1,9 +1,9 @@
 // npm run seed: create or reconcile Bulu's 3 Products and 6 Prices in a Stripe TEST account.
 // Safe to re-run: objects that already match the catalog are left untouched (AC-2).
 import Stripe from 'stripe';
-import { CURRENCY, LOOKUP_KEYS, PLAN_IDS } from '../src/shared/plans.js';
+import { CURRENCY, LOOKUP_KEYS, PLAN_IDS, productId } from '../src/shared/plans.js';
 import { createStripeClient } from '../src/server/stripe.js';
-import { CATALOG, productId } from './catalog.js';
+import { CATALOG } from './catalog.js';
 import { isTestModeKey } from './seed/guard.js';
 import { reconcile, type Action, type DesiredPrice, type DesiredProduct } from './seed/reconcile.js';
 
@@ -24,7 +24,12 @@ async function retrieveProduct(id: string): Promise<Stripe.Product | undefined> 
 }
 
 function productParams({ name, description, features }: DesiredProduct) {
-  return { name, description, marketing_features: features.map((feature) => ({ name: feature })) };
+  return {
+    name,
+    description,
+    marketing_features: features.map((feature) => ({ name: feature })),
+    metadata: { app: 'bulu' },
+  };
 }
 
 async function createPrice({ lookupKey, productId, amount, interval }: DesiredPrice): Promise<void> {
@@ -43,7 +48,7 @@ async function createPrice({ lookupKey, productId, amount, interval }: DesiredPr
 async function apply(action: Action): Promise<[string, string, string]> {
   switch (action.kind) {
     case 'createProduct':
-      await stripe.products.create({ id: action.product.id, ...productParams(action.product), metadata: { app: 'bulu' } });
+      await stripe.products.create({ id: action.product.id, ...productParams(action.product) });
       return [action.product.id, 'created', action.product.name];
     case 'updateProduct':
       await stripe.products.update(action.product.id, { ...productParams(action.product), active: true });

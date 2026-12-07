@@ -32,8 +32,3 @@ export const CATALOG: Catalog = {
     amounts: { monthly: 1999, annual: 19999 },
   },
 };
-
-/** The custom Stripe Product id for a plan, e.g. `bulu_basic`. */
-export function productId(plan: PlanId): string {
-  return `bulu_${plan}`;
-}

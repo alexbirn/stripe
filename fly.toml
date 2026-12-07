@@ -4,7 +4,7 @@ primary_region = "iad"
 
 [build.args]
   # The publishable key is public by design and Vite inlines it at build time, so it lives here (D-13).
-  # Paste your real pk_test_ key over the placeholder. The secret key goes in `fly secrets`, never here.
+  # This is the real test-mode publishable key, committed on purpose. The secret key goes in `fly secrets`, never here.
   VITE_STRIPE_PUBLISHABLE_KEY = "pk_test_51Ujq0E8stY5YlWq1x24kqNH2dlmEEq60aA9030tDBcYn8YGuwiLFJnpjYKVIbeWZJESgTCemAXZrna2TA32jJIVW00pnE5MRzY"
 
 [env]
@@ -15,7 +15,7 @@ primary_region = "iad"
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = "stop"
+  auto_stop_machines = "off"
   auto_start_machines = true
   min_machines_running = 1
 

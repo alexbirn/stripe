@@ -19,6 +19,11 @@ export function lookupKey(plan: PlanId, interval: Interval): string {
   return `bulu_${plan}_${interval}`;
 }
 
+/** The custom Stripe Product id for a plan, e.g. `bulu_basic`. Both of a plan's Prices must belong to it (D-19). */
+export function productId(plan: PlanId): string {
+  return `bulu_${plan}`;
+}
+
 /** All six lookup keys, in display order. */
 export const LOOKUP_KEYS: readonly string[] = PLAN_IDS.flatMap((plan) =>
   INTERVALS.map((interval) => lookupKey(plan, interval)),

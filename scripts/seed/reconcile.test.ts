@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { INTERVALS, PLAN_IDS, STRIPE_INTERVAL, lookupKey } from '../../src/shared/plans.js';
-import { CATALOG, productId } from '../catalog.js';
+import { INTERVALS, PLAN_IDS, STRIPE_INTERVAL, lookupKey, productId } from '../../src/shared/plans.js';
+import { CATALOG } from '../catalog.js';
 import { reconcile, type ExistingPrice, type ExistingProduct } from './reconcile.js';
 
 function matchingProducts(): ExistingProduct[] {

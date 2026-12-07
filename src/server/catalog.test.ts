@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { INTERVALS, PLAN_IDS, STRIPE_INTERVAL, lookupKey, type Interval, type PlanId } from '../shared/plans.js';
+import { INTERVALS, PLAN_IDS, STRIPE_INTERVAL, lookupKey, productId, type Interval, type PlanId } from '../shared/plans.js';
 import {
   CatalogIncompleteError,
   CatalogUnavailableError,
@@ -24,7 +24,7 @@ function price(plan: PlanId, interval: Interval): CatalogPrice {
     currency: 'usd',
     recurring: { interval: STRIPE_INTERVAL[interval] },
     product: {
-      id: `prod_${plan}`,
+      id: productId(plan),
       active: true,
       name: `Bulu ${plan}`,
       description: `About ${plan}.`,
@@ -66,7 +66,7 @@ describe('toPlansResponse', () => {
   it('exposes no Stripe object ids', () => {
     const json = JSON.stringify(toPlansResponse(allPrices()));
 
-    expect(json).not.toMatch(/price_|prod_/);
+    expect(json).not.toMatch(/price_|prod_|bulu_/);
   });
 
   it('fails, naming the key, when a lookup key has no price', () => {
@@ -82,15 +82,26 @@ describe('toPlansResponse', () => {
 
     expect(() => toPlansResponse(prices)).toThrow(new CatalogIncompleteError(['bulu_basic_monthly']));
   });
+
+  it("fails when a lookup key is moved onto another plan's product", () => {
+    const premiumProduct = price('premium', 'annual').product;
+    const prices = allPrices().map((p) =>
+      p.lookup_key === 'bulu_basic_annual' ? { ...p, product: premiumProduct } : p,
+    );
+
+    expect(() => toPlansResponse(prices)).toThrow(new CatalogIncompleteError(['bulu_basic_annual']));
+  });
 });
 
 describe('createCatalog', () => {
   const TTL = 60_000;
 
+  const RETRY = 10_000;
+
   function setup() {
     let time = 0;
     const fetchPrices = vi.fn(async () => allPrices());
-    const catalog = createCatalog({ fetchPrices, ttlMs: TTL, now: () => time });
+    const catalog = createCatalog({ fetchPrices, ttlMs: TTL, retryAfterMs: RETRY, now: () => time });
     return { catalog, fetchPrices, advance: (ms: number) => (time += ms) };
   }
 
@@ -129,6 +140,32 @@ describe('createCatalog', () => {
 
     await expect(catalog.get()).resolves.toEqual(first);
     expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('waits retryAfterMs before asking Stripe again after a failed refresh', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { catalog, fetchPrices, advance } = setup();
+    await catalog.get();
+    advance(TTL);
+    fetchPrices.mockRejectedValueOnce(new Error('Stripe is down'));
+    await catalog.get();
+
+    advance(RETRY - 1);
+    await catalog.get();
+    expect(fetchPrices).toHaveBeenCalledTimes(2);
+
+    advance(1);
+    await catalog.get();
+    expect(fetchPrices).toHaveBeenCalledTimes(3);
+  });
+
+  it('shares one in-flight fetch between concurrent callers', async () => {
+    const { catalog, fetchPrices } = setup();
+
+    const results = await Promise.all([catalog.get(), catalog.get(), catalog.get()]);
+
+    expect(fetchPrices).toHaveBeenCalledTimes(1);
+    expect(results[1]).toBe(results[0]);
   });
 
   it('throws when the first fetch fails and nothing is cached', async () => {

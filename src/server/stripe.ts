@@ -9,9 +9,17 @@ export class StripeConfigError extends Error {
   }
 }
 
-/** A client pinned to the API version this code was written and tested against. */
+/**
+ * A client pinned to the API version this code was written and tested against.
+ * A short timeout (the SDK default is 80s) means a Stripe outage turns into a fast stale-cache or 503 response, not a hang.
+ */
 export function createStripeClient(apiKey: string): Stripe {
-  return new Stripe(apiKey, { apiVersion: '2026-11-18.endive', appInfo: { name: 'bulu-demo' } });
+  return new Stripe(apiKey, {
+    apiVersion: '2026-11-18.endive',
+    appInfo: { name: 'bulu-demo' },
+    timeout: 10_000,
+    maxNetworkRetries: 1,
+  });
 }
 
 let client: Stripe | undefined;

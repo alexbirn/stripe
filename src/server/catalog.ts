@@ -7,6 +7,7 @@ import {
   RECOMMENDED_PLAN,
   STRIPE_INTERVAL,
   lookupKey,
+  productId,
   type Interval,
   type Money,
   type Plan,
@@ -18,6 +19,7 @@ import { getStripe } from './stripe.js';
 /** The Product fields the API reads. A `Stripe.Product` satisfies this. */
 interface CatalogProduct {
   deleted?: void;
+  id: string;
   active: boolean;
   name: string;
   description: string | null;
@@ -36,7 +38,7 @@ export interface CatalogPrice {
 
 type UsablePrice = CatalogPrice & { unit_amount: number; product: CatalogProduct };
 
-/** Some lookup keys have no active recurring USD Price on an active Product. */
+/** Some lookup keys have no active recurring USD Price on their plan's active Product. */
 export class CatalogIncompleteError extends Error {
   override name = 'CatalogIncompleteError';
 
@@ -57,7 +59,7 @@ export function toPlansResponse(prices: readonly CatalogPrice[]): PlansResponse 
   const usablePrice = (plan: PlanId, interval: Interval): UsablePrice | undefined => {
     const key = lookupKey(plan, interval);
     const price = byKey.get(key);
-    if (price && isUsable(price, interval)) return price;
+    if (price && isUsable(price, plan, interval)) return price;
     missingKeys.push(key);
     return undefined;
   };
@@ -71,7 +73,9 @@ export function toPlansResponse(prices: readonly CatalogPrice[]): PlansResponse 
   return { plans };
 }
 
-function isUsable(price: CatalogPrice, interval: Interval): price is UsablePrice {
+// The product check stops a lookup key moved onto another Product (e.g. in the Dashboard) from pairing
+// one plan's copy with another plan's price, which Checkout would then bill (D-19).
+function isUsable(price: CatalogPrice, plan: PlanId, interval: Interval): price is UsablePrice {
   const { product } = price;
   return (
     price.active &&
@@ -80,6 +84,7 @@ function isUsable(price: CatalogPrice, interval: Interval): price is UsablePrice
     price.unit_amount !== null &&
     typeof product === 'object' &&
     !product.deleted &&
+    product.id === productId(plan) &&
     product.active
   );
 }
@@ -103,31 +108,51 @@ function toMoney(price: UsablePrice): Money {
 interface CatalogOptions {
   fetchPrices: () => Promise<readonly CatalogPrice[]>;
   ttlMs?: number;
+  /** After a failed refresh, how long to keep serving the stale catalog before asking Stripe again. */
+  retryAfterMs?: number;
   now?: () => number;
 }
 
 const FIVE_MINUTES = 5 * 60 * 1000;
+const THIRTY_SECONDS = 30 * 1000;
 
 /**
  * Caches the plans for `ttlMs` (AC-6: Dashboard edits show within 5 minutes).
- * When a refresh fails, a stale catalog beats an error (AC-7).
+ * When a refresh fails, a stale catalog beats an error (AC-7), and Stripe isn't asked again for `retryAfterMs`.
+ * Concurrent callers share one in-flight fetch, so an outage costs one Stripe call, not one per visitor.
  */
-export function createCatalog({ fetchPrices, ttlMs = FIVE_MINUTES, now = Date.now }: CatalogOptions) {
+export function createCatalog({
+  fetchPrices,
+  ttlMs = FIVE_MINUTES,
+  retryAfterMs = THIRTY_SECONDS,
+  now = Date.now,
+}: CatalogOptions) {
   let cached: { plans: PlansResponse; fetchedAt: number } | undefined;
+  let retryAt = 0;
+  let inFlight: Promise<PlansResponse> | undefined;
+
+  async function refresh(): Promise<PlansResponse> {
+    try {
+      const plans = toPlansResponse(await fetchPrices());
+      cached = { plans, fetchedAt: now() };
+      return plans;
+    } catch (error) {
+      const reason = logSafeReason(error);
+      if (!cached) throw new CatalogUnavailableError(reason);
+      retryAt = now() + retryAfterMs;
+      console.warn(`Plans catalog refresh failed (${reason}); serving the cached catalog.`);
+      return cached.plans;
+    }
+  }
 
   return {
-    async get(): Promise<PlansResponse> {
-      if (cached && now() - cached.fetchedAt < ttlMs) return cached.plans;
-      try {
-        const plans = toPlansResponse(await fetchPrices());
-        cached = { plans, fetchedAt: now() };
-        return plans;
-      } catch (error) {
-        const reason = logSafeReason(error);
-        if (!cached) throw new CatalogUnavailableError(reason);
-        console.warn(`Plans catalog refresh failed (${reason}); serving the cached catalog.`);
-        return cached.plans;
-      }
+    get(): Promise<PlansResponse> {
+      const time = now();
+      if (cached && (time - cached.fetchedAt < ttlMs || time < retryAt)) return Promise.resolve(cached.plans);
+      inFlight ??= refresh().finally(() => {
+        inFlight = undefined;
+      });
+      return inFlight;
     },
   };
 }

@@ -123,3 +123,14 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
 - **Decision:** `/api/plans` returns 503 when the catalog is incomplete or Stripe fails, and serves a stale cache instead when one
   exists. Unknown `/api/*` routes return a JSON 404.
 - **Why:** never render a plan without a real price. Errors stay machine-readable for the client.
+- **Amended (code review):** the Stripe client uses a 10s timeout with 1 retry, instead of the SDK's default 80s. Concurrent
+  `/api/plans` requests share one fetch, and a failed refresh serves the stale catalog for 30s before Stripe is asked again.
+  So an outage gives a fast stale or 503 response, not a hang per visitor.
+
+## D-19 · 2026-12-06 · Accepted: A plan's Prices must belong to its own Product (BULU-2, code review)
+
+- **Decision:** `/api/plans` accepts a lookup key's Price only if its Product is `bulu_<plan>`. Otherwise the key counts as missing,
+  so the response is a 503, or the stale catalog when one is cached.
+- **Why:** lookup keys can be moved in the Dashboard. Without the check, one plan's copy could sit next to another plan's price, and
+  Checkout (BULU-4) would bill for something other than what the page showed.
+- **Rejected:** trusting the lookup key alone.

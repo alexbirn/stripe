@@ -1,7 +1,7 @@
 // Pure diff between the catalog and what Stripe holds. No I/O, so every case is unit-tested.
-import { CURRENCY, INTERVALS, PLAN_IDS, STRIPE_INTERVAL, lookupKey } from '../../src/shared/plans.js';
+import { CURRENCY, INTERVALS, PLAN_IDS, STRIPE_INTERVAL, lookupKey, productId } from '../../src/shared/plans.js';
 import type { Interval, PlanId } from '../../src/shared/plans.js';
-import { productId, type Catalog, type PlanDefinition } from '../catalog.js';
+import type { Catalog, PlanDefinition } from '../catalog.js';
 
 /** The Stripe Product fields the seed owns. A `Stripe.Product` satisfies this. */
 export interface ExistingProduct {
