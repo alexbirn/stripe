@@ -1,0 +1,83 @@
+/* Bulu design tokens (D-20: "night + coral"). Every color, size and duration the UI uses lives here. */
+
+/* Manrope variable (weights 200–800, Latin subset), self-hosted. License: ../assets/fonts/OFL.txt (SIL OFL 1.1). */
+@font-face {
+  font-family: 'Manrope';
+  src: url('../assets/fonts/manrope-latin-wght.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* A local font scaled to Manrope's metrics (hhea 2132/-600 at 2000 upm), so the swap barely moves the layout. */
+@font-face {
+  font-family: 'Manrope Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Helvetica');
+  size-adjust: 103%;
+  ascent-override: 103.5%;
+  descent-override: 29.1%;
+  line-gap-override: 0%;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Color. Contrast (WCAG): text on bg 17.4:1, muted on card 7.3:1, coral on card 6.3:1, night on coral 6.9:1. */
+  --color-bg: #0e0b1f;
+  --color-surface: #1a1533;
+  --color-surface-raised: #241d44;
+  --color-border: #2f2856;
+  --color-text: #f4f1ff;
+  --color-text-muted: #a9a3c7;
+  --color-accent: #ff6b5a;
+  --color-accent-hover: #ff8576;
+  --color-on-accent: #0e0b1f; /* never white on coral: 2.8:1 fails */
+  --color-focus: #ffd166;
+  --color-highlight-bg: rgb(255 209 102 / 0.14); /* amber tint behind "Save N%" */
+
+  /* Type */
+  --font-sans: 'Manrope', 'Manrope Fallback', system-ui, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --text-price: clamp(2rem, 1.7rem + 1.2vw, 2.5rem);
+  --text-h1: clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem);
+  --text-wordmark: 1.75rem;
+  --text-display: clamp(2.25rem, 1.5rem + 3.2vw, 4rem);
+  --weight-regular: 450;
+  --weight-medium: 600;
+  --weight-bold: 750;
+  --weight-black: 800;
+  --leading-tight: 1.1;
+  --leading-normal: 1.55;
+
+  /* Space (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  /* Shape */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --shadow-recommended: 0 0 0 1px var(--color-accent), 0 18px 48px -16px rgb(255 107 90 / 0.35);
+  --focus-ring: 0 0 0 3px var(--color-focus);
+
+  /* Layout */
+  --content-max: 72rem;
+  --gutter: clamp(1rem, 0.5rem + 2.5vw, 2rem);
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}

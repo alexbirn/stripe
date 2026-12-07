@@ -7,6 +7,16 @@ export type PlanId = (typeof PLAN_IDS)[number];
 export const INTERVALS = ['monthly', 'annual'] as const;
 export type Interval = (typeof INTERVALS)[number];
 
+/** True if `value` is one of our plan ids. Used to read untrusted input such as a URL or a request body. */
+export function isPlanId(value: unknown): value is PlanId {
+  return (PLAN_IDS as readonly unknown[]).includes(value);
+}
+
+/** True if `value` is `'monthly'` or `'annual'`. */
+export function isInterval(value: unknown): value is Interval {
+  return (INTERVALS as readonly unknown[]).includes(value);
+}
+
 /** The Stripe `recurring.interval` behind each billing option. */
 export const STRIPE_INTERVAL = { monthly: 'month', annual: 'year' } as const satisfies Record<Interval, string>;
 

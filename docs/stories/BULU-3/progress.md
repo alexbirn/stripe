@@ -39,6 +39,42 @@
   - the footer line "Bulu is a fictional service built to demo Stripe Billing. Test mode: no real charges."
 - Simple-rules cuts: jsdom component tests, a design-system page, extra animation, an `aria-live` price announcement.
 
+## 2026-12-06: /implement-spec G1 (T1–T7)
+
+`plinth-tech-lead` handed the work to `plinth-no-java` serially.
+- **Skills applied:** `053-design-simple-rules`, `054-design-tdd` (`plans.test.ts` and `pricing.test.ts` were written first and seen failing).
+- **Main-session check:**
+  - re-ran `npm run typecheck`, `npm test` (**52/52**: guard 8, reconcile 5, catalog 13, plans 15 new, pricing 11 new) and `npm run build`;
+  - read every changed file;
+  - HEAD unchanged (e8fc354);
+  - only files from the plan's checklist changed; server/scripts/Dockerfile/fly.toml/vite.config untouched.
+- **Build:**
+  - JS 265.8 kB (84.2 kB gzip), CSS 9.9 kB (2.9 kB gzip), font 24.8 kB;
+  - the built `index.html` preloads the fingerprinted font.
+- **Fonts** (downloaded from the plan's URLs):
+
+  | File | Bytes | SHA-256 |
+  |---|---|---|
+  | `manrope-latin-wght.woff2` | 24,836 | `a30ddcd349703aff7464c34bef3fffdff405ee50c113440d7c8693c02d210972` |
+  | `OFL.txt` (SIL OFL 1.1) | 4,387 | `58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b` |
+
+- **react-router 8.5.3:** its declarative API (`BrowserRouter`, `Routes`, `Route`, `Link`, `useSearchParams` with `{ replace }`, `useLocation`) is unchanged.
+  No deviation. npm moved `@types/react`, `@types/react-dom` and `csstype` out of dev-only in the lockfile (react-router peer metadata).
+- **Dev smoke test (agent):**
+  - `/`, `/?interval=annual`, `/checkout?plan=basic&interval=monthly` and `/nope` all return 200 HTML; `/api/plans` returns 200 JSON;
+  - server-rendered check of amounts: $8.99/$14.99/$19.99; annual "$89.99/year · $7.50/month · Save $17.89 a year"; "Save 16%".
+- **Plan correction (main session):** the plan's `aria-label="Choose Bulu Standard"` on a button that visibly reads "Choose Standard" fails
+  WCAG 2.5.3 Label in Name. The `aria-label` was removed and the plan row corrected.
+- **Implementer's interpretations, for the G2 review:**
+  - `savingPercent` uses the smallest plan's saving;
+  - `PriceBlock` has a `billed` variant for the summary;
+  - copy the plan didn't fix: checkout `h1` "Review your plan"; unavailable "The link may be out of date. Pick one of our plans to continue." + "See plans";
+    404 "This page isn't in our library. The plans are right this way.";
+  - an Arial fallback face scaled to Manrope's metrics;
+  - extra tokens (`--color-surface-raised`, `--color-border`, `--color-accent-hover`, `--color-highlight-bg`, type sizes).
+- **Not yet verified:** anything visual in a real browser (G3/T8).
+
 ## Next
 
-User: commit the spec/plan docs so the tree is clean. Then `/implement-spec docs/stories/BULU-3/BULU-3.plan.md G1`.
+G2/U1 (user): `npm run dev` → review http://localhost:5173 (look, copy, the interpretations above), ask for tweaks, then commit G1 and `fly deploy`.
+Then G3/T8 browser verification in the main session.

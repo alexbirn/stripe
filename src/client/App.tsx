@@ -1,21 +1,41 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { Link, Route, Routes, useLocation } from 'react-router';
+import { CheckoutPage } from './pages/CheckoutPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { PlansPage } from './pages/PlansPage';
 
-// Placeholder shell: proves the client → /api → Express wiring. Replaced by the plan picker,
-// checkout and success pages once the roadmap's stories are implemented.
 export function App() {
-  const [api, setApi] = useState('checking…');
+  const { pathname } = useLocation();
 
+  // A new page starts at the top (the interval switch only changes the query, so it doesn't scroll).
   useEffect(() => {
-    fetch('/api/health')
-      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
-      .then((body: { status: string }) => setApi(body.status))
-      .catch(() => setApi('unreachable'));
-  }, []);
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
-    <main>
-      <h1>Bulu</h1>
-      <p>API: {api}</p>
-    </main>
+    <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="site-header">
+        <div className="container">
+          <Link to="/" className="wordmark">
+            Bulu
+          </Link>
+        </div>
+      </header>
+      <main id="main" tabIndex={-1} className="container site-main">
+        <Routes>
+          <Route path="/" element={<PlansPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </main>
+      <footer className="site-footer">
+        <div className="container">
+          <p>Bulu is a fictional service built to demo Stripe Billing. Test mode: no real charges.</p>
+        </div>
+      </footer>
+    </>
   );
 }
