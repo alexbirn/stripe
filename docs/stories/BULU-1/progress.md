@@ -24,6 +24,42 @@
 
 - None blocking. A1 (whether the app name is free) resolves at `fly launch`.
 
+## 2026-12-06: /story-plan
+
+- No `design.md`: every decision was made in the spec (D-13–D-15). No slicing (30m story).
+- A3 was checked empirically: Vite 8 inlines a `VITE_` variable taken from the process env with no `.env` present.
+- The plan was approved when the user committed it (7384f66) and ran `/implement-spec`. The status line was updated after G1 so the tree stayed clean for the gate.
+
+## 2026-12-06: /implement-spec G1 (T1–T5)
+
+`plinth-tech-lead` handed the group to `plinth-no-java`. Skills: `053-design-simple-rules` applied; Java skills skipped (non-Java stack).
+The main session reviewed every file afterwards.
+
+- **New files:** `Dockerfile` (node:24-slim, two stages, non-root, `CMD node dist/server/index.js`), `.dockerignore`, and `fly.toml`
+  (`flyctl config validate`: valid). The README has a Deploy section.
+- **`npm run typecheck` / `npm run build`:** pass.
+- **T5 local container results:**
+
+  | Check | Result |
+  |---|---|
+  | `/` | 200 html |
+  | `/api/health` | 200 `{"status":"ok"}` |
+  | `/checkout` | 200 index.html |
+  | `/api/nope` | 404 |
+  | `ls -a /app` | `dist node_modules package*.json`, no `.env` |
+  | runs as `node` | yes |
+  | `sk_` in bundle | 0 |
+
+- Docker warned `SecretsUsedInArgOrEnv` about the build arg. It's a false positive: publishable keys are public (D-13).
+- **Deviation 1: AC-5's "bundle contains `pk_test_`" clause.** It can't pass yet, because no client code reads the key, so Vite
+  doesn't inline it. A throwaway probe build that read the key did contain it, so the pipeline works.
+  **User decision:** defer that clause to BULU-4. The spec AC-5, plan T6 and the roadmap BULU-4 entry were amended.
+- **Deviation 2: `.env.example` was missing.** The user deleted it on purpose in f80a4f2 and doesn't want it back. The README now lists
+  the two variables inline. The `!.env.example` exceptions were dropped from `.gitignore`/`.dockerignore`, and `CLAUDE.md` and
+  `/story-check` wording were updated. T4's webhook-secret cleanup is moot.
+
 ## Next
 
-`/story-plan BULU-1`
+1. The user commits the G1 changes.
+2. G2 (manual): U1 paste the pk into `fly.toml` → U2 `fly launch …` → U3 `fly secrets import` → U4 `fly deploy --ha=false`.
+3. `/implement-spec docs/stories/BULU-1/BULU-1.plan.md G3` (T6 live checks), then T7.

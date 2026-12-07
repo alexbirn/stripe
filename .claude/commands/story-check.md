@@ -17,7 +17,7 @@ missing, and accidental files (`dist/`, `.env`, logs, editor files).
 ## 2. Mechanical checks
 
 - `npm run typecheck`, `npm run build`, plus `npm test` / `npm run lint` if those scripts exist.
-- **Secrets:** grep the diff for `sk_test_`, `sk_live_`, `whsec_`, `rk_`. Any hit outside `.env.example` placeholders is a blocker.
+- **Secrets:** grep the diff for `sk_test_`, `sk_live_`, `whsec_`, `rk_`. Any hit outside placeholder text (`sk_test_...`) is a blocker.
   Confirm `STRIPE_SECRET_KEY` is only read in `src/server/`.
 - **Trust boundary:** the client sends a plan/interval choice, never a price amount or an arbitrary Price ID the
   server passes through unchecked.

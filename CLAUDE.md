@@ -26,7 +26,7 @@ shows a customer picking one of three plans (monthly or annual), subscribing thr
 
 - Node ≥ 22.9, npm. Dev: `npm run dev` (Vite :5173 proxies `/api` → Express :4242).
 - Checks: `npm run typecheck`, `npm run build`. Use whatever `test`/`lint` scripts exist once added.
-- Env: `.env` (gitignored) from `.env.example`. Stripe **test mode only** (`sk_test_`/`pk_test_`).
+- Env: `.env` (gitignored; there is intentionally no `.env.example`. The variables are listed in the README). Stripe **test mode only** (`sk_test_`/`pk_test_`).
   Never print, log or commit secrets.
 - Deploy: fly.io, one app, Express serves both the API and the static client.
 

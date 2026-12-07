@@ -8,12 +8,34 @@ plan, choose monthly or annual billing, subscribe, and see a confirmed success p
 ## Run locally
 
 ```bash
-cp .env.example .env     # add Stripe test-mode keys
+# .env (gitignored) needs two Stripe TEST-mode keys from https://dashboard.stripe.com/test/apikeys:
+#   STRIPE_SECRET_KEY=sk_test_...            server only
+#   VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...  inlined into the client at build time
 npm install
 npm run dev              # web http://localhost:5173 · api http://localhost:4242
 ```
 
 `npm run build && npm start` runs the production build: Express serves the API and the built client.
+
+## Deploy (fly.io)
+
+Live at **https://bulu-demo.fly.dev**: one always-on Machine in `iad`, built from the `Dockerfile` with config in `fly.toml`.
+
+One-time setup (PowerShell, with `flyctl` logged in):
+
+1. In `fly.toml`, replace the `VITE_STRIPE_PUBLISHABLE_KEY` placeholder with your test **publishable** key (it is public by design).
+2. Create the app from the committed config, then check that launch didn't rewrite it:
+   ```powershell
+   fly launch --no-deploy --copy-config --name bulu-demo --region iad --no-db --ha=false
+   git diff fly.toml
+   ```
+3. Store the secret key as a fly secret, piped from `.env` so it never shows on screen or in shell history:
+   ```powershell
+   Select-String -Path .env -Pattern '^STRIPE_SECRET_KEY=' | ForEach-Object Line | fly secrets import --stage
+   ```
+4. Deploy: `fly deploy --ha=false`
+
+After that, every deploy is a plain `fly deploy`.
 
 ## Repo guide
 

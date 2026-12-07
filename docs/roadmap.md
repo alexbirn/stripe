@@ -65,7 +65,8 @@ signing up is fast and trustworthy.
 - `/checkout` page: order summary and `<EmbeddedCheckout/>`; a "change plan" link back.
 - Dashboard (manual): enable Cards, Apple Pay, Google Pay, Link, PayPal, Cash App Pay; set Branding colors and logo.
 - vitest: catalog validation and the plan → lookup key mapping.
-- Done when: a 4242 card completes payment in the embedded form; a tampered request is rejected.
+- Done when: a 4242 card completes payment in the embedded form; a tampered request is rejected; the live bundle contains the
+  `pk_test_` key (the AC-5 clause deferred from BULU-1).
 
 ## BULU-5 · Verified success page · 30m
 

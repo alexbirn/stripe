@@ -1,0 +1,31 @@
+# fly.io config for the Bulu demo. Reference: https://fly.io/docs/reference/configuration/
+app = "bulu-demo"
+primary_region = "iad"
+
+[build.args]
+  # The publishable key is public by design and Vite inlines it at build time, so it lives here (D-13).
+  # Paste your real pk_test_ key over the placeholder. The secret key goes in `fly secrets`, never here.
+  VITE_STRIPE_PUBLISHABLE_KEY = "pk_test_REPLACE_WITH_YOUR_PUBLISHABLE_KEY"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8080"
+
+# One always-on Machine, HTTPS only (D-14).
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/health"
+    grace_period = "10s"
+    interval = "30s"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

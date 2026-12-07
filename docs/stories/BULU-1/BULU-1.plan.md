@@ -1,5 +1,5 @@
 # BULU-1: Deploy the walking skeleton to fly.io — Implementation Plan
-Status: Draft
+Status: Approved (2026-12-06)
 Execution tracking: this plan (no OpenSpec)
 
 ## Source & derivation
@@ -64,13 +64,13 @@ AC-7 a plain `fly deploy` from a clean checkout works, and the README documents 
 | T1 | G1 | Multi-stage `Dockerfile` as in Approach | — | with T2–T4 | `Dockerfile` | AC-1, AC-2, AC-4, AC-5, AC-7 | `docker build --build-arg VITE_STRIPE_PUBLISHABLE_KEY=pk_test_LOCALPROBE -t bulu:local .` succeeds | plinth-no-java |
 | T2 | G1 | `.dockerignore` as in Approach | — | yes | `.dockerignore` | AC-5 | the T5 check shows no `.env` in the image | plinth-no-java |
 | T3 | G1 | `fly.toml` as in Approach, with `VITE_STRIPE_PUBLISHABLE_KEY = "pk_test_REPLACE_WITH_YOUR_PUBLISHABLE_KEY"` and a comment pointing to D-13 | — | yes | `fly.toml` | AC-2, AC-3, AC-6, AC-7 | TOML parses: `flyctl.exe config validate` (needs no app) or a manual review | plinth-no-java |
-| T4 | G1 | Remove `STRIPE_WEBHOOK_SECRET` from `.env.example`. README "Deploy (fly.io)" section: one-time `fly launch` flags, `fly secrets import`, `fly deploy`, the live URL `https://bulu-demo.fly.dev` | — | yes | `.env.example`, `README.md` | AC-7 | review | plinth-no-java |
+| T4 | G1 | ~~Remove `STRIPE_WEBHOOK_SECRET` from `.env.example`~~ (moot: the file was deleted on purpose; README lists the vars). README "Deploy (fly.io)" section: one-time `fly launch` flags, `fly secrets import`, `fly deploy`, the live URL `https://bulu-demo.fly.dev` | — | yes | `.env.example`, `README.md` | AC-7 | review | plinth-no-java |
 | T5 | G1 | Local container check: `docker run -d -p 8080:8080 -e PORT=8080 bulu:local`. curl `/` (200 and `<div id="root">`), `/api/health` (200 JSON), `/checkout` (200 index.html), `/api/nope` (404). `docker run --rm bulu:local ls -a /app` shows no `.env`. The bundle contains `pk_test_LOCALPROBE` and no `sk_`. Then stop and remove the container | T1, T2 | — | none | AC-1, AC-2, AC-4, AC-5 (local) | command output in the report | plinth-no-java |
 | U1 | G2 | Paste your **publishable** key into `fly.toml` (replace the placeholder) | G1 | — | `fly.toml` | AC-5, AC-7 | `grep pk_test_ fly.toml` | user (manual) |
 | U2 | G2 | `fly launch --no-deploy --copy-config --name bulu-demo --region iad --no-db --ha=false`, then `git diff fly.toml` and revert anything launch changed that isn't intended | U1 | — | `fly.toml` | AC-6, AC-7 | `fly status` shows app `bulu-demo` | user (manual) |
 | U3 | G2 | PowerShell: `Select-String -Path .env -Pattern '^STRIPE_SECRET_KEY=' \| ForEach-Object Line \| fly secrets import --stage` | U2 | — | none | AC-5 | `fly secrets list` shows `STRIPE_SECRET_KEY` (digest only) | user (manual) |
 | U4 | G2 | `fly deploy --ha=false` | U3 | — | none | AC-1, AC-6 | deploy finishes with the health check passing | user (manual) |
-| T6 | G3 | Live verification against `https://bulu-demo.fly.dev` (curl is read-only, fly commands are read-only): AC-1 page and "API: ok" (browser or `claude-in-chrome`); AC-2 `/api/health` and `fly checks list`; AC-3 `curl -sI http://…` returns 301/308 to https; AC-4 `/checkout` → 200 html, `/api/nope` → 404; AC-5 fetch the live JS asset and grep for `pk_test_` (present) and `sk_` (absent), `fly ssh console -C "ls -a /app"` shows no `.env`, `git grep -n "sk_test_\|sk_live_"` finds nothing; AC-6 `fly machine list` shows 1 started Machine in iad | U4 | — | none | AC-1–AC-6 | evidence table written to `progress.md` | plinth-no-java |
+| T6 | G3 | Live verification against `https://bulu-demo.fly.dev` (curl is read-only, fly commands are read-only): AC-1 page and "API: ok" (browser or `claude-in-chrome`); AC-2 `/api/health` and `fly checks list`; AC-3 `curl -sI http://…` returns 301/308 to https; AC-4 `/checkout` → 200 html, `/api/nope` → 404; AC-5 fetch the live JS asset and grep for `sk_` (absent; the `pk_test_` presence check is deferred to BULU-4, see spec), `fly ssh console -C "ls -a /app"` shows no `.env`, `git grep -n "sk_test_\|sk_live_"` finds nothing; AC-6 `fly machine list` shows 1 started Machine in iad | U4 | — | none | AC-1–AC-6 | evidence table written to `progress.md` | plinth-no-java |
 | T7 | G3 | AC-7: from a clean checkout (after you commit), run `fly deploy` with **no flags**, then re-run the AC-1 check | T6, user commit | — | none | AC-7 | deploy succeeds and the page still shows "API: ok" | user (manual) |
 
 AC coverage: AC-1 (T1, T5, U4, T6) · AC-2 (T1, T3, T5, T6) · AC-3 (T3, T6) · AC-4 (T1, T5, T6) · AC-5 (T1, T2, T5, U1, U3, T6) ·
@@ -78,7 +78,7 @@ AC-6 (T3, U2, U4, T6) · AC-7 (T1, T3, T4, U1, U2, T7). **No AC is uncovered.**
 
 ## File checklist
 - New: `Dockerfile`, `.dockerignore`, `fly.toml`
-- Modified: `.env.example` (remove the webhook secret), `README.md` (deploy section)
+- Modified: `README.md` (deploy section, env vars listed inline), `.dockerignore`/`.gitignore` (dropped the `!.env.example` exception)
 - Story docs: `docs/stories/BULU-1/progress.md` (evidence)
 - **Not** modified: `src/**`, `package.json`, `vite.config.ts`, tsconfigs
 

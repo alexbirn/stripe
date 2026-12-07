@@ -72,7 +72,9 @@ Fly facts verified 2026-12-06 at docs.fly.io/reference/configuration and docs.fl
   returned (200). *When* an unknown `/api/*` path is requested, *then* it returns 404, not the SPA.
 - **AC-5: Keys.**
   *Given* a deployed build:
-  - the client JS bundle contains the `pk_test_` publishable key and no `sk_` key;
+  - the client JS bundle contains no `sk_` key;
+  - ~~the bundle contains the `pk_test_` key~~ **deferred to BULU-4** (amended 2026-12-06). Vite inlines only variables that code
+    reads, and nothing reads the key until Embedded Checkout. The G1 probe build showed the build-arg pipeline works once code reads it;
   - `fly secrets list` shows `STRIPE_SECRET_KEY`;
   - the repo contains no secret key;
   - the image contains no `.env` file.
@@ -88,7 +90,7 @@ Fly facts verified 2026-12-06 at docs.fly.io/reference/configuration and docs.fl
 - Any Stripe API call or UI work (BULU-2 onward). CI/CD auto-deploy (GitHub Actions). A custom domain.
 - Apple Pay domain registration. This is revisited in BULU-4 if embedded Checkout needs it.
 - Staging environments, multiple regions, scaling, monitoring beyond the fly health check.
-- Removing the unused `STRIPE_WEBHOOK_SECRET` placeholder from `.env.example`. That cleanup is noted in the plan because it's a one-line, related change.
+- ~~Removing `STRIPE_WEBHOOK_SECRET` from `.env.example`~~: moot, because the user deleted `.env.example` on purpose (commit f80a4f2). The README lists the variables instead.
 
 ## Open questions
 

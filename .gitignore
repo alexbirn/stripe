@@ -6,7 +6,6 @@ dist/
 # Secrets
 .env
 .env.*
-!.env.example
 
 # The original assessment PDF stays local; docs/brief.md holds the requirements.
 docs/*.pdf
