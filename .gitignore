@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# The original assessment PDF stays local; docs/brief.md holds the requirements.
+docs/*.pdf
+
+# Claude Code: shared config (CLAUDE.md, commands, settings.json) is committed; personal overrides are not.
+.claude/settings.local.json
