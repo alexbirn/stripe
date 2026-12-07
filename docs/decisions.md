@@ -31,17 +31,56 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
 
 - **Why:** familiar platform. A single Docker image runs the Express server. Secrets are set with `fly secrets set`.
 
-## D-5 · 2026-12-06 · Open: Persistence (SQL database for users and subscriptions)
+## D-5 · 2026-12-06 · Accepted: No database or auth; Stripe is the system of record
 
-- **Question:** add a small SQL database (signed-in user, their plan, an admin view of all users), or
-  rely on Stripe as the system of record (Customer, Subscription, and the Dashboard for admin)?
-- **Status:** TBD. Decide during roadmap planning, weighing the 3–5 hour budget against what it demonstrates.
+- **Decision:** Stripe owns Customers and Subscriptions. "My account" means the Customer Portal (D-8). The "monitor
+  all users" view is the **Stripe Dashboard**, shown live in the meeting.
+- **Alternatives:** SQLite with email sign-in, synced by webhooks, plus an admin page (~1.5–2h, and sync bugs to own).
+  Hosted Postgres with auth (far over budget).
+- **Why:** the pitch to a subscription business is that they don't have to build billing state, a customer
+  admin or self-service. Building them would argue against the demo's own point. Listed under "with more time".
 
-## Open for the roadmap
+## D-6 · 2026-12-06 · Accepted: Embedded Checkout (`ui_mode: 'embedded_page'`)
 
-- Checkout UI: hosted vs **embedded** Checkout vs Elements.
-- The three plans: names, prices, monthly/annual discount, trial?
-- Payment methods: which ones, and dynamic (Dashboard-managed) vs listed explicitly.
-- Webhooks: which events, and what we do with them without a database.
-- Post-subscribe: Customer Portal for managing or cancelling?
-- Price source: Stripe Prices via `lookup_key` vs hardcoded IDs.
+- **Alternatives:** hosted (least code, but the customer leaves Bulu); Elements (most control, most work and surface to polish).
+- **Why:** a streaming signup should feel like one product. Stripe still owns the payment form, wallets, 3DS and
+  payment-method logic. It costs about 30 minutes more than hosted. Uses `return_url` (`success_url`/`cancel_url` aren't allowed in embedded mode).
+
+## D-7 · 2026-12-06 · Accepted: US/USD customers; payment methods managed in the Dashboard
+
+- **Decision:** no payment-method list in code. Enabled in the Dashboard: Cards, Apple Pay, Google Pay, Link, PayPal,
+  Cash App Pay. All support subscriptions in Checkout for US customers.
+- **Alternatives:** international with Adaptive Pricing and SEPA/Bacs (more to test); a hardcoded cards-and-wallets list (weaker fit).
+- **Why:** consumer streaming is mobile- and wallet-heavy. A recurring card-on-file wallet or PayPal suits it. Turning a method on
+  without a deploy is a demo talking point. Delayed-notification methods like ACH are left off: a streaming signup needs instant access.
+
+## D-8 · 2026-12-06 · Accepted: Only one extra, the Customer Portal
+
+- **Decision:** after subscribing, "Manage subscription" opens Stripe's Customer Portal (switch plan, update card, cancel).
+- **Rejected for now:** free trial, webhook endpoint, "behind the scenes" demo panel, promotion codes. All go under "with more time".
+- **Why:** the Portal shows the whole subscription lifecycle for about 20 minutes of work. Everything else adds surface without
+  changing what the meeting would discuss.
+
+## D-9 · 2026-12-06 · Proposed: Prices live in Stripe, addressed by lookup keys, created by a seed script
+
+- **Decision:** 3 Products × 2 Prices (monthly, annual), with lookup keys such as `bulu_standard_annual`. Amounts shown in the
+  UI come from Stripe (`GET /api/plans`), and marketing copy comes from `src/shared/plans.ts`. `npm run seed` creates them idempotently.
+- **Alternatives:** hardcoded Price IDs in env (they break across accounts); hardcoded display amounts (can drift from what's charged).
+- **Why:** one source of truth for money, and reviewers can reproduce the demo on their own test keys.
+
+## D-10 · 2026-12-06 · Proposed: No webhooks in scope
+
+- **Why:** the brief's flow doesn't need them. The success page retrieves the session server-side (`status === 'complete'`),
+  as Stripe's embedded guide shows. With no database (D-5) there's nothing to provision. The note will say that production
+  access provisioning belongs on `checkout.session.completed` / `customer.subscription.*`.
+
+## D-11 · 2026-12-06 · Proposed: The Portal is reached through the Checkout Session id
+
+- **Decision:** `POST /api/portal-sessions {sessionId}` retrieves the session server-side and opens the portal for its customer.
+- **Trade-off:** whoever holds the `session_id` URL can open that customer's portal. This is acceptable for a test-mode demo
+  with no auth (D-5). In production the customer would come from the authenticated user. Called out in the note.
+
+## D-12 · 2026-12-06 · Proposed: Deploy a walking skeleton first
+
+- **Why:** hosting surprises (build args, secrets, health checks) show up on hour one instead of the last hour, and every story
+  after that is verified on the live URL the reviewers will use.

@@ -1,0 +1,122 @@
+# Architecture
+
+Status: **Draft for approval** (2026-12-06). Decisions referenced as D-n live in `docs/decisions.md`.
+Stripe facts checked against docs.stripe.com on 2026-12-06 (build-subscriptions embedded and hosted guides,
+Checkout Sessions create reference, payment-method support, Customer Portal integration).
+
+## Shape
+
+One fly.io app running one Node process. Express handles four small `/api` routes that need the secret key, and in
+production it serves the built React app. **Stripe is the system of record** (D-5): there's no database, no auth and no
+webhooks in scope. The Stripe Dashboard is the "all users" admin view shown during the meeting.
+
+```mermaid
+flowchart LR
+  B[Browser<br/>React + Stripe.js<br/>pk_test only] -->|/api/*| S[Express<br/>sk_test only]
+  B -->|EmbeddedCheckout iframe| SC[Stripe Checkout]
+  S -->|Prices, Checkout Sessions,<br/>Portal Sessions| API[Stripe API]
+  D[Stripe Dashboard<br/>customers, subs, invoices] -.demo admin view.-> API
+  subgraph fly.io app
+    S
+  end
+```
+
+## Main flow
+
+```mermaid
+sequenceDiagram
+  actor C as Customer
+  participant UI as React (Bulu)
+  participant SV as Express
+  participant ST as Stripe
+
+  C->>UI: open /
+  UI->>SV: GET /api/plans
+  SV->>ST: prices.list(lookup_keys: 6 keys, expand product)
+  SV-->>UI: 3 plans × {monthly, annual} with real amounts
+  C->>UI: choose plan + interval, "Subscribe"
+  UI->>SV: POST /api/checkout-sessions {planId, interval}
+  SV->>SV: validate against catalog → lookup_key → price id
+  SV->>ST: checkout.sessions.create(mode: subscription,<br/>ui_mode: embedded_page, return_url: /return?session_id={CHECKOUT_SESSION_ID})
+  SV-->>UI: client_secret
+  UI->>ST: <EmbeddedCheckout/> mounts with client_secret
+  C->>ST: pays (card, Apple/Google Pay, Link, PayPal…)
+  ST-->>UI: redirect to /return?session_id=cs_…
+  UI->>SV: GET /api/checkout-sessions/:id
+  SV->>ST: checkout.sessions.retrieve(id, expand subscription, line_items)
+  SV-->>UI: {status, plan, interval, amount, email, next billing date}
+  alt status = complete
+    UI-->>C: success page
+  else status = open
+    UI-->>C: back to checkout (payment didn't complete)
+  end
+  C->>UI: "Manage subscription"
+  UI->>SV: POST /api/portal-sessions {sessionId}
+  SV->>ST: billing_portal.sessions.create(customer from session)
+  SV-->>UI: portal url → redirect
+```
+
+## Client (`src/client`)
+
+| Route | Purpose |
+|---|---|
+| `/` | Landing + plan picker: 3 plan cards and a monthly/annual toggle that shows the annual saving. |
+| `/checkout?plan=…&interval=…` | Order summary next to `<EmbeddedCheckout/>` (`@stripe/react-stripe-js`). |
+| `/return?session_id=…` | Reads the real session state, then shows success, retry, or an error. Has the "Manage subscription" button. |
+
+- Dependencies: `@stripe/stripe-js`, `@stripe/react-stripe-js`, `react-router` (three routes and deep-linkable URLs).
+- Styling: hand-written CSS with design tokens (CSS variables) and an original Bulu look. Embedded Checkout picks up the
+  brand through Dashboard **Branding** settings so it matches. No UI kit (craft is judged; a kit looks generic).
+
+## Server (`src/server`)
+
+| Route | Does | Notes |
+|---|---|---|
+| `GET /api/plans` | Catalog: marketing copy from `src/shared/plans.ts` merged with **live amounts from Stripe** | Prices are cached in memory for a few minutes |
+| `POST /api/checkout-sessions` | Validates `{planId, interval}`, resolves the lookup key to a Price, creates an embedded subscription session | Client never sends an amount or Price ID |
+| `GET /api/checkout-sessions/:id` | Retrieves the session and returns only what the success page needs | Never returns raw Stripe objects |
+| `POST /api/portal-sessions` | Creates a Customer Portal session for the customer on that Checkout Session | D-11 |
+| `GET /api/health` | fly.io health check | exists |
+
+- Stripe Node SDK v23. The API version is pinned explicitly in the client constructor.
+- Errors: Stripe errors are logged server-side and mapped to a small `{error: {code, message}}` shape. The UI has copy for each.
+- Tests: a few `vitest` tests on the trust boundary only (catalog validation, plan → lookup key, response mapping).
+
+## Catalog (`src/shared/plans.ts` + Stripe)
+
+3 Products × 2 recurring Prices, addressed by **lookup keys** (D-9), such as `bulu_standard_monthly`. A reproducible
+`npm run seed` script creates or updates them idempotently in any test account, so a reviewer can run the demo on
+their own keys. Proposed lineup (edit freely, it's copy):
+
+| Plan | Pitch | Monthly | Annual (≈2 months free) |
+|---|---|---|---|
+| Basic | Full library, with ads, 1 screen | $8.99 | $89.99 |
+| Standard | Ad-free, 2 screens, HD | $14.99 | $149.99 |
+| Premium | Ad-free, 4 screens, 4K + downloads | $19.99 | $199.99 |
+
+## Payment methods (D-7)
+
+Dashboard-managed: no `payment_method_types` and no `allowed_payment_method_types` in code. Enable these in test mode: Cards,
+Apple Pay, Google Pay, Link, PayPal, Cash App Pay. All of them support subscriptions in Checkout for US/USD. Demo point:
+turning on a method needs no deploy.
+
+## Security
+
+- `STRIPE_SECRET_KEY` only in `src/server` and in fly secrets. The client gets only `VITE_STRIPE_PUBLISHABLE_KEY` at build time.
+- The trust boundary is `POST /api/checkout-sessions`: input is validated against the catalog, so arbitrary Price IDs and amounts are rejected.
+- The success page shows server-retrieved state, never query-string claims.
+- Portal access via `session_id` is an accepted demo trade-off (D-11).
+
+## Deployment (fly.io)
+
+A multi-stage Dockerfile runs `npm ci`, builds the client with `VITE_STRIPE_PUBLISHABLE_KEY` as a build arg, then compiles the
+server. The runtime image runs `node dist/server/index.js` with `NODE_ENV=production`. `fly.toml` defines the HTTP service,
+a `/api/health` check, and auto stop/start machines (cheap, plus a ~1s cold start that's fine for a demo). Secrets are
+set with `fly secrets set STRIPE_SECRET_KEY=…`. `return_url` is built from the request origin, so local and fly both work.
+
+## Deliberately not built (feeds "what I'd do with more time")
+
+Accounts/auth plus a database synced by webhooks (the D-5 alternative). Webhook-driven access provisioning
+(`checkout.session.completed`, `customer.subscription.*`, `invoice.payment_failed`). Free trials. Promotion codes.
+Stripe Tax. Adaptive Pricing / international methods (SEPA, Bacs). A "behind the scenes" demo panel. Accounts v2
+customer objects.
