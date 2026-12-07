@@ -1,7 +1,7 @@
 # BULU-3: Plan picker — progress
 
 - **Key:** BULU-3 · **Roadmap:** M2 · **Estimate:** 60m
-- **Branch:** `feature/BULU-3-plan-picker` (from `Develop` at 2445f5b; D-15). **Not created yet:** the tree was dirty (see below).
+- **Branch:** `feature/BULU-3-plan-picker` (from `Develop` at 77da25a; D-15)
 - **Spec:** Approved 2026-12-06
 
 ## 2026-12-06: /story-start
@@ -22,9 +22,23 @@
 
 ## Open questions
 
-- U1: hero headline and supporting copy (proposed in the plan).
-- U2: which variable font (e.g. Inter or Manrope; proposed in the plan with its license file).
+- None. U1 and U2 were resolved in `/story-plan` (below).
+
+## 2026-12-06: /story-plan
+
+- No `design.md`: the real decisions (D-20–D-23) were made in the spec. No slicing: one implementation group (G1), then the user's
+  review and deploy (G2), then browser verification (G3).
+- **Facts checked:**
+  - `react-router` 8.5.3, peer `react >=19.2.7`;
+  - Manrope variable Latin woff2 is 24.8 KB (Inter is 48.3 KB), under SIL OFL 1.1;
+  - D-20 contrast: everything passes AA, except white on coral at 2.8:1, so buttons use night text on coral (6.9:1).
+- **Approved by the user with the plan:**
+  - new dependency `react-router@^8`;
+  - font: Manrope (U2);
+  - hero copy (U1);
+  - the footer line "Bulu is a fictional service built to demo Stripe Billing. Test mode: no real charges."
+- Simple-rules cuts: jsdom component tests, a design-system page, extra animation, an `aria-live` price announcement.
 
 ## Next
 
-Commit the BULU-2 `progress.md` (the tree must be clean), create `feature/BULU-3-plan-picker` from `Develop`, then `/story-plan BULU-3`.
+User: commit the spec/plan docs so the tree is clean. Then `/implement-spec docs/stories/BULU-3/BULU-3.plan.md G1`.
