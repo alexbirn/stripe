@@ -11,6 +11,11 @@ type View = { state: 'loading' } | { state: 'notFound' } | { state: 'unavailable
 export function ReturnPage() {
   const [params] = useSearchParams();
   const sessionId = params.get('session_id');
+  // Keyed so a new session id starts from loading instead of showing the previous session's result.
+  return <SessionView key={sessionId ?? ''} sessionId={sessionId} />;
+}
+
+function SessionView({ sessionId }: { sessionId: string | null }) {
   const [view, setView] = useState<View>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const region = useRef<HTMLDivElement>(null);
@@ -52,19 +57,19 @@ export function ReturnPage() {
         <Message
           title="Couldn't confirm"
           heading="We couldn't confirm your subscription right now"
-          lead="If you completed payment, it went through safely."
+          lead="If you completed payment, it's safe with Stripe. Try again in a moment."
         >
           <button type="button" className="button" onClick={retry}>
             Try again
           </button>
         </Message>
       )}
-      {current.state === 'summary' && <Summary summary={current.summary} />}
+      {current.state === 'summary' && <Summary summary={current.summary} onCheckAgain={retry} />}
     </div>
   );
 }
 
-function Summary({ summary }: { summary: SessionSummary }) {
+function Summary({ summary, onCheckAgain }: { summary: SessionSummary; onCheckAgain: () => void }) {
   switch (summary.state) {
     case 'complete':
       return <Subscribed summary={summary} />;
@@ -73,9 +78,16 @@ function Summary({ summary }: { summary: SessionSummary }) {
         <Message
           title="Payment processing"
           heading="Your payment is processing"
-          lead={`We'll confirm your ${summary.planName} subscription as soon as your bank does.`}
+          lead={`We'll confirm your ${summary.planName ? `${summary.planName} ` : ''}subscription as soon as your bank does.`}
         >
-          <BackToBulu />
+          <div className="confirmation__actions">
+            <button type="button" className="button" onClick={onCheckAgain}>
+              Check again
+            </button>
+            <Link className="text-link" to="/">
+              Back to Bulu
+            </Link>
+          </div>
         </Message>
       );
     case 'open':
@@ -105,16 +117,19 @@ function Subscribed({ summary }: { summary: Extract<SessionSummary, { state: 'co
       <h1 id="confirmation-title" className="page-title">
         You're subscribed
       </h1>
-      <p className="confirmation__lead">Welcome to {planName}.</p>
+      {planName && <p className="confirmation__lead">Welcome to {planName}.</p>}
       <dl className="confirmation__details">
-        <div>
-          <dt>Plan</dt>
-          <dd>{planName}</dd>
-        </div>
+        {planName && (
+          <div>
+            <dt>Plan</dt>
+            <dd>{planName}</dd>
+          </div>
+        )}
         <div>
           <dt>Billing</dt>
           <dd>
-            {formatMoney(amount)} billed {interval === 'annual' ? 'yearly' : 'monthly'}
+            {formatMoney(amount)}
+            {interval && ` billed ${interval === 'annual' ? 'yearly' : 'monthly'}`}
           </dd>
         </div>
         {email && (

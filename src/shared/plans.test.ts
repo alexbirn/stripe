@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { INTERVALS, PLAN_IDS, isInterval, isPlanId, lookupKey, parseLookupKey } from './plans.js';
+import {
+  INTERVALS,
+  PLAN_IDS,
+  STRIPE_INTERVAL,
+  intervalFromStripe,
+  isInterval,
+  isPlanId,
+  lookupKey,
+  parseLookupKey,
+  planFromProductId,
+  productId,
+} from './plans.js';
 
 describe('isPlanId', () => {
   it.each(['basic', 'standard', 'premium'])('accepts %s', (value) => {
@@ -35,4 +46,24 @@ describe('parseLookupKey', () => {
       expect(parseLookupKey(value)).toBeNull();
     },
   );
+});
+
+describe('planFromProductId', () => {
+  it.each(PLAN_IDS)('reads back %s', (planId) => {
+    expect(planFromProductId(productId(planId))).toBe(planId);
+  });
+
+  it.each(['bulu_gold', 'prod_123', 'basic', '', null])('rejects %j', (value) => {
+    expect(planFromProductId(value)).toBeNull();
+  });
+});
+
+describe('intervalFromStripe', () => {
+  it.each(INTERVALS)('reads back %s', (interval) => {
+    expect(intervalFromStripe(STRIPE_INTERVAL[interval])).toBe(interval);
+  });
+
+  it.each(['week', 'day', 'monthly', '', null])('rejects %j', (value) => {
+    expect(intervalFromStripe(value)).toBeNull();
+  });
 });

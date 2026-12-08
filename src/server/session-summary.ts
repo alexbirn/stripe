@@ -1,7 +1,15 @@
 // GET /api/checkout-sessions/:id: maps a retrieved Checkout Session to the return page's summary (D-27, D-28).
 // Pure, so every state is unit-tested; the route does the Stripe call.
 import type Stripe from 'stripe';
-import { CURRENCY, parseLookupKey, type Interval, type PlanId, type SessionSummary } from '../shared/plans.js';
+import {
+  CURRENCY,
+  intervalFromStripe,
+  parseLookupKey,
+  planFromProductId,
+  type Interval,
+  type PlanId,
+  type SessionSummary,
+} from '../shared/plans.js';
 
 const SESSION_ID = /^cs_(test|live)_[A-Za-z0-9]+$/;
 /** Real ids are about 66 characters. Anything much longer isn't one, so it costs no Stripe call. */
@@ -23,9 +31,13 @@ export function toSessionSummary(session: Stripe.Checkout.Session): SessionSumma
   switch (session.status) {
     case 'expired':
       return { state: 'expired' };
-    case 'open':
-      return { state: 'open', ...planOf(session) };
+    case 'open': {
+      const plan = planOf(session);
+      if (!plan) throw new Error('Checkout Session line item is not a Bulu plan');
+      return { state: 'open', ...plan };
+    }
     case 'complete': {
+      // Success is decided by status and payment_status alone: the plan details below are display-only, so null if unreadable.
       const planName = productName(session);
       if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') {
         return { state: 'processing', planName };
@@ -36,7 +48,7 @@ export function toSessionSummary(session: Stripe.Checkout.Session): SessionSumma
       const { subscription, invoice } = session;
       // The pinned API version keeps the period end on the subscription item, not the Subscription (A2).
       const periodEnd = typeof subscription === 'object' ? subscription?.items.data[0]?.current_period_end : undefined;
-      const { planId, interval } = planOf(session);
+      const { planId = null, interval = null } = planOf(session) ?? {};
       return {
         state: 'complete',
         planId,
@@ -54,20 +66,22 @@ export function toSessionSummary(session: Stripe.Checkout.Session): SessionSumma
 }
 
 /** A Bulu session always has exactly one line item: our Price. */
-function firstPrice(session: Stripe.Checkout.Session): Stripe.Price {
-  const price = session.line_items?.data[0]?.price;
-  if (!price) throw new Error('Checkout Session has no line item');
-  return price;
+function firstPrice(session: Stripe.Checkout.Session): Stripe.Price | null {
+  return session.line_items?.data[0]?.price ?? null;
 }
 
-function planOf(session: Stripe.Checkout.Session): { planId: PlanId; interval: Interval } {
-  const plan = parseLookupKey(firstPrice(session).lookup_key);
-  if (!plan) throw new Error('Checkout Session line item is not a Bulu plan');
-  return plan;
+function planOf(session: Stripe.Checkout.Session): { planId: PlanId; interval: Interval } | null {
+  const price = firstPrice(session);
+  if (!price) return null;
+  const fromKey = parseLookupKey(price.lookup_key);
+  if (fromKey) return fromKey;
+  // A re-priced plan's older Price loses its lookup key (seed transfers it), but stays on the plan's Product (D-19).
+  const planId = planFromProductId(typeof price.product === 'string' ? price.product : price.product?.id);
+  const interval = intervalFromStripe(price.recurring?.interval);
+  return planId && interval ? { planId, interval } : null;
 }
 
-function productName(session: Stripe.Checkout.Session): string {
-  const { product } = firstPrice(session);
-  if (typeof product === 'string' || product.deleted) throw new Error('Checkout Session product is not expanded');
-  return product.name;
+function productName(session: Stripe.Checkout.Session): string | null {
+  const product = firstPrice(session)?.product;
+  return product && typeof product === 'object' && !product.deleted ? product.name : null;
 }

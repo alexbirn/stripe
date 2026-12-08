@@ -28,6 +28,19 @@ describe('SUMMARY_EXPAND', () => {
   });
 });
 
+function standardAnnual(overrides: Record<string, unknown> = {}) {
+  return {
+    lookup_key: 'bulu_standard_annual',
+    recurring: { interval: 'year' },
+    product: { id: 'bulu_standard', name: 'Bulu Standard' },
+    ...overrides,
+  };
+}
+
+function withPrice(overrides: Record<string, unknown>) {
+  return { line_items: { data: [{ price: standardAnnual(overrides) }] } };
+}
+
 // A retrieved, expanded Standard annual session paid with 4242 (shapes as seen in the BULU-5 plan's read-only check).
 function session(overrides: Record<string, unknown> = {}): Stripe.Checkout.Session {
   return {
@@ -38,7 +51,7 @@ function session(overrides: Record<string, unknown> = {}): Stripe.Checkout.Sessi
     currency: 'usd',
     customer_details: { email: 'jenny@example.com' },
     line_items: {
-      data: [{ price: { lookup_key: 'bulu_standard_annual', product: { name: 'Bulu Standard' } } }],
+      data: [{ price: standardAnnual() }],
     },
     subscription: { items: { data: [{ current_period_end: 1828224000 }] } },
     invoice: { hosted_invoice_url: 'https://invoice.stripe.com/i/acct_x/test_y' },
@@ -92,16 +105,72 @@ describe('toSessionSummary', () => {
   it.each([
     ['no line items', { line_items: undefined }],
     ['an empty line item list', { line_items: { data: [] } }],
-    ['a price without a lookup key', { line_items: { data: [{ price: { lookup_key: null, product: { name: 'X' } } }] } }],
-    ['a foreign lookup key', { line_items: { data: [{ price: { lookup_key: 'acme_gold_weekly', product: { name: 'X' } } }] } }],
+    ['no lookup key and a foreign product', withPrice({ lookup_key: null, product: { id: 'prod_x', name: 'X' } })],
+    ['no lookup key and an unknown interval', withPrice({ lookup_key: null, recurring: { interval: 'week' } })],
+    ['a foreign lookup key and product', withPrice({ lookup_key: 'acme_gold_weekly', product: 'prod_x' })],
   ])('throws for an open session with %s', (_case, overrides) => {
     expect(() => toSessionSummary(session({ status: 'open', ...overrides }))).toThrow();
   });
 
-  it('throws for a complete session whose product is not expanded', () => {
-    const unexpanded = { line_items: { data: [{ price: { lookup_key: 'bulu_standard_annual', product: 'prod_1' } }] } };
+  // seed.ts transfers the lookup key to a replacement Price, so an older session's Price can have none.
+  describe('after a re-price (lookup key moved to a newer Price)', () => {
+    const repriced = withPrice({ lookup_key: null, recurring: { interval: 'month' } });
 
-    expect(() => toSessionSummary(session(unexpanded))).toThrow();
+    it('reads an open session plan from its Product and interval', () => {
+      expect(toSessionSummary(session({ status: 'open', ...repriced }))).toStrictEqual({
+        state: 'open',
+        planId: 'standard',
+        interval: 'monthly',
+      });
+    });
+
+    it('reads a complete session plan from its Product and interval', () => {
+      expect(toSessionSummary(session(repriced))).toMatchObject({ state: 'complete', planId: 'standard', interval: 'monthly' });
+    });
+
+    it('reads the plan from an unexpanded Product id too', () => {
+      const unexpanded = withPrice({ lookup_key: null, product: 'bulu_premium' });
+
+      expect(toSessionSummary(session(unexpanded))).toMatchObject({ planId: 'premium', interval: 'annual', planName: null });
+    });
+  });
+
+  it.each([
+    ['not expanded', 'bulu_standard'],
+    ['deleted', { id: 'bulu_standard', deleted: true }],
+  ])('still succeeds when the product is %s, without a plan name', (_case, product) => {
+    expect(toSessionSummary(session(withPrice({ product })))).toMatchObject({
+      state: 'complete',
+      planId: 'standard',
+      planName: null,
+      interval: 'annual',
+    });
+  });
+
+  it('never hides a paid session whose plan it cannot read', () => {
+    const unknown = withPrice({ lookup_key: null, product: 'prod_x', recurring: null });
+
+    expect(toSessionSummary(session(unknown))).toMatchObject({
+      state: 'complete',
+      planId: null,
+      planName: null,
+      interval: null,
+      amount: { amount: 14999, currency: 'usd' },
+    });
+  });
+
+  it('says processing without a plan name when the product is not expanded', () => {
+    expect(toSessionSummary(session({ payment_status: 'unpaid', ...withPrice({ product: 'bulu_standard' }) }))).toStrictEqual({
+      state: 'processing',
+      planName: null,
+    });
+  });
+
+  it.each([
+    ['no amount', { amount_total: null }],
+    ['another currency', { currency: 'eur' }],
+  ])('throws for a paid session with %s', (_case, overrides) => {
+    expect(() => toSessionSummary(session(overrides))).toThrow();
   });
 
   it('summarizes an expired session (AC-4)', () => {

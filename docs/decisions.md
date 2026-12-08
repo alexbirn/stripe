@@ -219,6 +219,9 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
   - `open`;
   - `expired`.
 - Only `complete` carries receipt and renewal details.
+- **Amended 2026-12-07 (code review):** success depends on `status` and `payment_status` alone. Plan name, plan id and interval
+  are best-effort (`null` if unreadable), and never turn a paid session into an error. The plan comes from the lookup key, else from
+  the Product id (`bulu_<plan>`, D-19) and the Price's recurring interval, because re-seeding moves lookup keys to new Prices.
 - The renewal date is the subscription item's `current_period_end` (the pinned API keeps it there). The receipt is the first invoice's `hosted_invoice_url`.
 - **Why:** the brief asks for a page "showing the payment went through", and CLAUDE.md requires real session state. A redirect alone proves nothing.
 

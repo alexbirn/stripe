@@ -118,8 +118,9 @@ the payment went through.
   - *When* the API receives a malformed id, *then* it returns 400 `invalid_session` without calling Stripe.
   - *When* the API receives a well-formed id that doesn't exist, *then* it returns 404 `session_not_found`, and the page shows the same message.
 - **AC-7: Stripe unavailable.** *Given* Stripe fails or times out, *then* the API returns 503 `confirmation_unavailable` (logged
-  without secrets). The page says "We couldn't confirm your subscription right now. If you completed payment, it went through
-  safely" with **Try again**. It never shows success or failure.
+  without secrets). The page says "We couldn't confirm your subscription right now. If you completed payment, it's safe with
+  Stripe. Try again in a moment." with **Try again** (copy amended 2026-12-07 after code review: the old wording claimed an outcome
+  nobody had verified). It never shows success or failure.
 - **AC-8: Loading.** *Given* the API hasn't answered yet, *then* `/return` shows a neutral loading state (a screen-reader status
   "Confirming your subscription…") and never briefly shows another state.
 - **AC-9: A declined card never shows success.** *Given* a payment attempt with `4000 0000 0000 0002` only, *when* that session's

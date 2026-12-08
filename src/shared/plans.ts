@@ -41,6 +41,16 @@ export function productId(plan: PlanId): string {
   return `bulu_${plan}`;
 }
 
+/** The plan behind one of our Product ids (the inverse of `productId`), or `null` for any other value. */
+export function planFromProductId(id: unknown): PlanId | null {
+  return PLAN_IDS.find((plan) => productId(plan) === id) ?? null;
+}
+
+/** The billing option behind a Stripe `recurring.interval` (the inverse of `STRIPE_INTERVAL`), or `null` for any other value. */
+export function intervalFromStripe(value: unknown): Interval | null {
+  return INTERVALS.find((interval) => STRIPE_INTERVAL[interval] === value) ?? null;
+}
+
 /** All six lookup keys, in display order. */
 export const LOOKUP_KEYS: readonly string[] = PLAN_IDS.flatMap((plan) =>
   INTERVALS.map((interval) => lookupKey(plan, interval)),
@@ -78,15 +88,15 @@ export interface CheckoutSessionResponse {
 export type SessionSummary =
   | {
       state: 'complete';
-      planId: PlanId;
-      planName: string;
-      interval: Interval;
+      planId: PlanId | null;
+      planName: string | null;
+      interval: Interval | null;
       amount: Money;
       email: string | null;
       nextBillingDate: string | null;
       receiptUrl: string | null;
     }
-  | { state: 'processing'; planName: string }
+  | { state: 'processing'; planName: string | null }
   | { state: 'open'; planId: PlanId; interval: Interval }
   | { state: 'expired' };
 

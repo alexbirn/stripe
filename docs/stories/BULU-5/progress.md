@@ -49,6 +49,51 @@
   - a new `ApiResponseError` in `api.ts`.
 - **Left for G3:** the UI at 375 px and the loading-placeholder size.
 
+## 2026-12-07: G2 + G3 (T5) verification, live
+
+- **G2 (user):** committed G1 and deployed.
+- **G3:** run on https://bulu-demo.fly.dev with Claude in Chrome plus read-only Stripe calls.
+
+| AC | Result | Evidence |
+|---|---|---|
+| AC-1 | Pass | Live GET on the paid session: 200, `Cache-Control: no-store`, keys exactly `amount, email, interval, nextBillingDate, planId, planName, receiptUrl, state`; `complete`, basic/monthly, 899 usd |
+| AC-2 | Pass | A 4242 payment on Basic monthly was redirected to `/return`. The page shows "You're subscribed", "Welcome to Bulu Basic.", Plan, "$8.99 billed monthly", the email, "Next payment January 7, 2027", Back to Bulu and View receipt (`invoice.stripe.com`, `_blank`, `noopener`, "(opens in a new tab)"). After a reload the `main` text is identical. Stripe: invoice paid, 899 |
+| AC-3 | Pass | The declined-only session (`open`/`unpaid`) → "Your payment wasn't completed / You haven't been charged." → Return to checkout → `/checkout?plan=standard&interval=monthly` with a new form |
+| AC-4 | Unit test | Expired sessions can't be produced on demand |
+| AC-5 | Unit test | Complete-but-unpaid can't be produced with the enabled methods |
+| AC-6 | Pass | No id → not-found view and 0 requests. `abc` and an unknown `cs_test_…` → "We couldn't find that checkout" + See plans. Live API: 400 `invalid_session`, 404 `session_not_found`, both `no-store` |
+| AC-7 | Pass | A simulated 503 in-tab → "We couldn't confirm your subscription right now" + Try again only → focus moves to the region → success |
+| AC-8 | Pass | During a 1.5 s delayed fetch: `aria-busy`, status "Confirming your subscription…", no other state shown |
+| AC-9 | Pass | Same as AC-3: a `4000 0000 0000 0002` attempt stayed inline on the form, and its `/return` URL shows the open state, never success |
+| AC-10 | Pass | All of the above on the live site; the README no longer mentions the 404 |
+
+- **375 px:** no horizontal overflow; the card fits. The placeholder is 431 px and the card 498 px, both at the same top, so the growth is below.
+- **Screenshots:** `screenshots/success-1280-live.jpg`, `success-375-live.jpg`, `not-completed-live.jpg`.
+- **Stripe test data:** 1 Customer with an active Basic monthly subscription; 1 open session with a declined attempt.
+- **Polish notes for /story-check:**
+  1. The loading view has no `h1`; it only has the status text.
+  2. The non-success views are bare text, not the success card, and "Your payment wasn't completed" wraps into two lines at 1280.
+  3. The next payment shows in local time: the period ends 2027-01-08 02:01 UTC, which is January 7 in US time zones. Accepted in the plan.
+
+## 2026-12-07: /code-review (user-run)
+
+- **Findings and the user's answers:**
+  1. A re-seed moves lookup keys, so a paid session got a 503 forever → **fix:** fall back to the Product id and the recurring interval.
+  2. An unreadable product name hid a success → **fix:** success from status alone; name/plan/interval nullable (D-27 amended).
+  3. Stale view when `session_id` changes → **fix**.
+  4. "Processing" promised an update that never comes → **fix:** Check again button.
+  5. Billing shows `amount_total`, not the recurring price → **no change** (no discounts or trials in scope; with more time).
+  6. The "unavailable" copy claimed an unverified outcome → **fix:** "it's safe with Stripe. Try again in a moment." (AC-7 amended).
+  7. Email visible to whoever holds the link, and no rate limit → **no change** (D-28 accepts it).
+- Fixes delegated to plinth-no-java.
+
+- **Review fixes verified** by the main session: typecheck ✔ · 154/154 tests ✔ · build ✔. Read the `session-summary.ts` diff.
+  - Plan identity: lookup key → else Product id + recurring interval, via the new `planFromProductId` and `intervalFromStripe`.
+  - A paid session never throws on display fields. A paid session with no line items now also returns `complete` with null details (same rule, accepted).
+  - Stale view: `ReturnPage` keys an inner `SessionView` by `session_id`.
+  - Local smoke: the newest paid session → `complete`, basic / monthly / "Bulu Basic".
+  - **Browser recheck after deploy:** switching between session ids and the new copy.
+
 ## Next
 
-User: review locally, commit G1, `fly deploy`. Then G3 (T5) in the main session.
+`/code-review`, `/story-check BULU-5`, `/story-pr BULU-5`. After that, M2 is met and the live URL can be shared.
