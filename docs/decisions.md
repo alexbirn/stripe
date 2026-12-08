@@ -210,3 +210,22 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
 - **Link's "Bank" (Instant Bank Payments) is kept:** Stripe's Link panel says it gives "instant confirmation", so it fits D-7's instant-access rule. ACH Direct Debit stays off.
 - **Seen on a live session (2026-12-07):** `payment_method_types` = `card, klarna, link, cashapp, amazon_pay`.
 - **Why:** D-7 still holds (the Dashboard decides, there's no list in code). This records what the account actually offers.
+
+## D-27 · 2026-12-07 · Accepted: Success means Stripe says `complete` and paid (BULU-5)
+
+- **State mapping:** `GET /api/checkout-sessions/:id` maps the session to one `state`:
+  - `complete` when `status === 'complete'` and `payment_status` is `paid` or `no_payment_required`;
+  - `processing` when it's complete but unpaid;
+  - `open`;
+  - `expired`.
+- Only `complete` carries receipt and renewal details.
+- The renewal date is the subscription item's `current_period_end` (the pinned API keeps it there). The receipt is the first invoice's `hosted_invoice_url`.
+- **Why:** the brief asks for a page "showing the payment went through", and CLAUDE.md requires real session state. A redirect alone proves nothing.
+
+## D-28 · 2026-12-07 · Accepted: The session lookup is narrow and uncached (BULU-5)
+
+- The id must match `^cs_(test|live)_[A-Za-z0-9]+$` before Stripe is called.
+- **Errors:** 400 `invalid_session`, 404 `session_not_found`, 503 `confirmation_unavailable`.
+- **Response:** the fixed summary only, with `Cache-Control: no-store`.
+- Whoever holds the `session_id` URL can see the plan and email. This is accepted with D-11 for a test-mode demo; in production it sits behind sign-in.
+- **Why:** the smallest surface that serves the page; a malformed id costs no Stripe call.
