@@ -265,3 +265,15 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
   - Bulu's account is set to `Etc/UTC` (read from the API), so the client formats dates in UTC. Supporting an account set to another zone is "with more time".
   - The check: with the browser in America/Chicago, a period ending at 02:50 UTC on Dec 8 showed Dec 7 on our page but Dec 8 in the portal.
   - While a cancellation is pending, the lead line says "Your <plan> plan won't renew.", and the "Cancels on <date>" row carries the date.
+
+## D-32 · 2026-12-08 · Accepted: The submission note and the demo script are private working files (BULU-7)
+
+- **Decision:** both live in a gitignored `submission/` folder at the repo root.
+  - The repo stays code plus the decision trail (D-3).
+  - The note is submitted separately; the script is meeting prep.
+- **Why:** the user's choice. The note restates the decision log, and a reviewer reads the note anyway.
+
+## D-33 · 2026-12-08 · Accepted: The Stripe test data is kept as demo material (BULU-7)
+
+- **Decision:** the test account keeps the verification history (a proration invoice, a scheduled downgrade, a pending cancel), and the demo script points at it.
+- **Rejected:** deleting the test data for a clean slate before the meeting.
