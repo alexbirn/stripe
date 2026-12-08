@@ -175,3 +175,29 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
   - It creates the Checkout Sessions itself, so the demo wouldn't show our own Checkout Sessions API integration.
   - Its layout can't be controlled.
 - **Noted for the demo:** it's the right no-code choice for a business without engineers.
+
+## D-24 · 2026-12-07 · Accepted: Checkout is branded in code through `branding_settings` (BULU-4)
+
+- **Decision:** every Checkout Session sets:
+  - `background_color` `#0E0B1F`, `button_color` `#FF6B5A`;
+  - `border_style` `pill`, `font_family` `inter` (Checkout has no Manrope; Inter is the closest).
+- **Fallback:** if the dark form fails contrast, drop `background_color`.
+- **Why:** CSS can't cross Stripe's iframe. Branding in code is versioned, works on a reviewer's own keys with no Dashboard step, and keeps
+  D-20 in one place.
+- **Rejected:** Dashboard Branding (manual, per account); a light form (less seamless).
+- **Amends:** the roadmap's "set Branding colors and logo" manual step for BULU-4.
+
+## D-25 · 2026-12-07 · Accepted: The server alone decides what is charged (BULU-4)
+
+- **Request:** `POST /api/checkout-sessions` reads only `planId` and `interval` and checks them with `isPlanId`/`isInterval`. It takes the
+  Price id from the server's validated catalog (lookup key, active, USD, the plan's own Product: D-9, D-19). It never uses a Price id or
+  amount from the client.
+- **Session:**
+  - `mode: 'subscription'` and `ui_mode: 'embedded_page'`;
+  - one line item at quantity 1;
+  - `return_url` from the request origin (`/return?session_id={CHECKOUT_SESSION_ID}`);
+  - `adaptive_pricing: { enabled: false }` (D-7);
+  - no pre-created Customer (Checkout creates it).
+- **Errors:** invalid input → 400 `invalid_plan`; malformed JSON → 400 `invalid_json`; catalog or Stripe failure → 503 `checkout_unavailable`.
+- **Response:** only `clientSecret`.
+- **Why:** the trust boundary is one route with one rule, and the catalog cache already proves the Price is the one the page showed.
