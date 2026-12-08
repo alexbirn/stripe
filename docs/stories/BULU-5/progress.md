@@ -94,6 +94,30 @@
   - Local smoke: the newest paid session → `complete`, basic / monthly / "Bulu Basic".
   - **Browser recheck after deploy:** switching between session ids and the new copy.
 
+- **Live recheck after the review-fix deploy:**
+  - the paid session still shows full success (Bulu Basic, $8.99 billed monthly, January 7, 2027, receipt);
+  - switching in-app to the declined session shows loading first, then "Your payment wasn't completed" (no stale card);
+  - a simulated 503 shows the new copy "If you completed payment, it's safe with Stripe. Try again in a moment."
+  - The processing **Check again** button can't be reached live (no delayed methods), so it's covered by typecheck and build only.
+
+## 2026-12-07: /story-check
+
+- **Checkout:** `main` at be081de (BULU-5 code is committed). Diff against 101182c (the pre-story base).
+- **Mechanical:** typecheck ✔ · `npm test` 154/154 ✔ · build ✔ · no lint script.
+- **Secrets:** the only hit is the placeholder `sk_test_invalid` in the plan. `STRIPE_SECRET_KEY` is not used in `src/client`.
+- **Trust boundary:** unchanged. The new GET only reads a session by a format-checked id; no amount or Price comes from the client.
+- **Cleanliness and files:** no debug code or TODOs. Files match the plan's checklist (plus `src/shared/plans.test.ts`, which holds the helper tests). No accidental files.
+- **UI:** walked live in G3 and the post-fix recheck.
+- **ACs:** AC-1, 2, 3, 6, 7, 8, 9, 10 live; AC-4 and AC-5 by unit tests (they can't be produced on demand). None uncovered.
+- **Issues raised:** polish only. The loading view has no heading; non-success views are bare text, and one heading wraps at 1280.
+
+- **Story-check polish 1 and 2 done** (user approved, plinth-no-java):
+  - the loading view has a visually hidden h1;
+  - the non-success views use the confirmation card (no check mark);
+  - the card heading is `clamp(1.75rem, 1.5rem + 1vw, 2rem)` and the card is 36rem wide. 24px was tried first and read too small; sizes were measured in the browser.
+  - Checked on a local production build: "Your payment wasn't completed" is one line at 1280; the success card is unchanged apart from the heading; one h1 in every view (loading "Confirming your subscription"); loading and success cards are both 576 px wide, at heights 435 → 502.
+  - typecheck ✔, 154/154 ✔, build ✔.
+
 ## Next
 
 `/code-review`, `/story-check BULU-5`, `/story-pr BULU-5`. After that, M2 is met and the live URL can be shared.

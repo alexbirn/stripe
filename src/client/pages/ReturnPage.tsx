@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { SessionSummary } from '../../shared/plans';
 import { ApiResponseError, fetchSessionSummary } from '../api';
@@ -80,14 +80,12 @@ function Summary({ summary, onCheckAgain }: { summary: SessionSummary; onCheckAg
           heading="Your payment is processing"
           lead={`We'll confirm your ${summary.planName ? `${summary.planName} ` : ''}subscription as soon as your bank does.`}
         >
-          <div className="confirmation__actions">
-            <button type="button" className="button" onClick={onCheckAgain}>
-              Check again
-            </button>
-            <Link className="text-link" to="/">
-              Back to Bulu
-            </Link>
-          </div>
+          <button type="button" className="button" onClick={onCheckAgain}>
+            Check again
+          </button>
+          <Link className="text-link" to="/">
+            Back to Bulu
+          </Link>
         </Message>
       );
     case 'open':
@@ -163,6 +161,7 @@ function Loading() {
   return (
     <>
       <title>Bulu · Confirming your subscription</title>
+      <h1 className="visually-hidden">Confirming your subscription</h1>
       <p className="visually-hidden" role="status">
         Confirming your subscription…
       </p>
@@ -189,13 +188,17 @@ interface MessageProps {
   children: ReactNode;
 }
 
+/** The success card without the check mark, so every outcome looks equally deliberate. */
 function Message({ title, heading, lead, children }: MessageProps) {
+  const headingId = useId();
   return (
-    <section className="message-page">
+    <section className="confirmation" aria-labelledby={headingId}>
       <title>{`Bulu · ${title}`}</title>
-      <h1 className="page-title">{heading}</h1>
-      <p className="message-page__lead">{lead}</p>
-      {children}
+      <h1 id={headingId} className="page-title">
+        {heading}
+      </h1>
+      <p className="confirmation__lead">{lead}</p>
+      <div className="confirmation__actions">{children}</div>
     </section>
   );
 }
