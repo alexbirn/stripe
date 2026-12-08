@@ -72,7 +72,7 @@ sequenceDiagram
 
 | Route | Does | Notes |
 |---|---|---|
-| `GET /api/plans` | Catalog: marketing copy from `src/shared/plans.ts` merged with **live amounts from Stripe** | Prices are cached in memory for a few minutes |
+| `GET /api/plans` | Catalog: plan copy **and** amounts read from Stripe Products and Prices by lookup key (D-16); `src/shared/plans.ts` only gives ids and display order | Cached in memory for 5 minutes; a stale copy is served if Stripe fails (D-18) |
 | `POST /api/checkout-sessions` | Validates `{planId, interval}`, resolves the lookup key to a Price, creates an embedded subscription session | Client never sends an amount or Price ID |
 | `GET /api/checkout-sessions/:id` | Retrieves the session and returns only what the success page needs | Never returns raw Stripe objects |
 | `POST /api/portal-sessions` | Creates a Customer Portal session for the customer on that Checkout Session | D-11 |
@@ -82,11 +82,11 @@ sequenceDiagram
 - Errors: Stripe errors are logged server-side and mapped to a small `{error: {code, message}}` shape. The UI has copy for each.
 - Tests: a few `vitest` tests on the trust boundary only (catalog validation, plan → lookup key, response mapping).
 
-## Catalog (`src/shared/plans.ts` + Stripe)
+## Catalog (Stripe, seeded from `scripts/catalog.ts`)
 
 3 Products × 2 recurring Prices, addressed by **lookup keys** (D-9), such as `bulu_standard_monthly`. A reproducible
 `npm run seed` script creates or updates them idempotently in any test account, so a reviewer can run the demo on
-their own keys. Proposed lineup (edit freely, it's copy):
+their own keys. After seeding, Stripe is the source of truth for copy and amounts (D-16). The seeded lineup:
 
 | Plan | Pitch | Monthly | Annual (≈2 months free) |
 |---|---|---|---|
@@ -111,7 +111,7 @@ turning on a method needs no deploy.
 
 A multi-stage Dockerfile runs `npm ci`, builds the client with `VITE_STRIPE_PUBLISHABLE_KEY` as a build arg, then compiles the
 server. The runtime image runs `node dist/server/index.js` with `NODE_ENV=production`. `fly.toml` defines the HTTP service,
-a `/api/health` check, and auto stop/start machines (cheap, plus a ~1s cold start that's fine for a demo). Secrets are
+a `/api/health` check, and one always-on Machine in `iad` (`auto_stop_machines = "off"`, `min_machines_running = 1`; D-14), so reviewers never hit a cold start. Secrets are
 set with `fly secrets set STRIPE_SECRET_KEY=…`. `return_url` is built from the request origin, so local and fly both work.
 
 ## Deliberately not built (feeds "what I'd do with more time")

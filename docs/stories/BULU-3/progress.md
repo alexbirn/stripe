@@ -135,6 +135,136 @@ Run on https://bulu-demo.fly.dev with Claude in Chrome, in the main session.
 - **Verification:** typecheck and build pass; `npm test` 52/52. No unit test for (1): it needs a DOM test environment, which the plan ruled out. The fix is two lines and was read.
   Browser checks (2)–(4) ran on the local dev server.
 
+## 2026-12-07: /story-check
+
+- **Scope:**
+  - The story is already in `Develop`/`main` (41ea8a5, pushed), so it was checked over `e8fc354..HEAD`. Everything is in the plan's file checklist (plus the G3 screenshots).
+  - No accidental files are tracked.
+  - The live site serves the same JS/CSS hashes as the local build of HEAD.
+- **Mechanical:**
+  - typecheck, `npm test` 52/52 and build pass;
+  - no keys in the diff, and `src/client` reads no env;
+  - the client's only network call is `GET /api/plans`, so it never sends an amount or a Price ID;
+  - no debug output or TODOs, and every new export is used.
+- **Live re-check after the last two fix commits** (Claude in Chrome; widths via iframes):
+  - picker at 1280/375/320, monthly and annual: amounts equal `/api/plans`, savings as specified, "Save 16%", one "Most popular", one `h1`,
+    aligned buttons at 1280, and no horizontal scroll (the switch is 257 px at 320);
+  - bad links (`gold`, `weekly`, bare) → "That plan isn't available", 0 prices;
+  - `/nope` → 404 view;
+  - direct loads of the Premium monthly and Basic annual summaries;
+  - "Change plan" → `/` for monthly, `/?interval=annual` for annual;
+  - error + Try again on `/` and `/checkout`. Placeholder vs real height: plans 448.5/448.6 (1280) and 392.8/392.9 (375);
+    checkout 382.8/382.9 and 369.6/369.7. No links while loading;
+  - keyboard: Tab×3 → switch, → Annual, Tab → "Choose Basic" (amber ring), Enter → summary;
+  - Back: 186 → summary at 0 → Back → 186. No console errors.
+- **AC coverage:** AC-1–AC-10 all evidenced (see the G3 table + this re-check). None uncovered.
+- **Issue raised:** `docs/architecture.md` is stale in two places that predate BULU-3:
+  - it says `/api/plans` merges copy from `src/shared/plans.ts`, which D-16 superseded;
+  - it says "auto stop/start" machines, which D-14 and the BULU-2 `fly.toml` fix superseded.
+  Proposed for BULU-7's docs pass. **Fixed now at the user's request:**
+  - the `/api/plans` row (copy and amounts from Stripe, D-16; 5-minute cache with stale fallback, D-18);
+  - the Catalog heading and intro (seeded from `scripts/catalog.ts`, then Stripe is the source of truth);
+  - the deployment line (one always-on Machine, D-14).
+- `/code-review` done (2026-12-07); fixes applied.
+
 ## Next
 
-User: commit + `fly deploy`. Then `/story-check BULU-3` (which re-checks live) and `/story-pr BULU-3`.
+`/story-pr BULU-3`.
+
+## 2026-12-07: PR text
+
+The story was already merged by fast-forward into `Develop` and `main` (41ea8a5, pushed). This text is for the record and for an optional
+retrospective PR. Left to commit: `docs/architecture.md` and this file.
+
+### Commit message
+
+```text
+BULU-3: Fix stale architecture notes and record story check
+
+architecture.md predated D-14/D-16: /api/plans now reads copy and amounts
+from Stripe, and fly runs one always-on Machine. Adds the /story-check
+evidence and PR text to the BULU-3 progress log.
+```
+
+### PR title
+
+`BULU-3: Plan picker with monthly/annual billing and checkout summary`
+
+### PR description
+
+```markdown
+## Summary
+Visitors can now compare Bulu's three plans, switch between monthly and annual billing, and see the exact amount charged and
+the real annual saving. Choosing a plan opens a validated order summary at `/checkout`, where BULU-4 adds Embedded Checkout.
+
+## Changes
+- **Client** (`src/client/`):
+  - **Pages:** `react-router` with `/` (hero, Monthly/Annual switch, 3 plan cards), `/checkout` (order summary + reserved payment panel), and a branded not-found view.
+  - **Prices:** every amount comes from `/api/plans`. Annual leads with the yearly charge, then the monthly equivalent and the dollar saving.
+    The switch shows "Save 16%", computed from live amounts and rounded down (`pricing.ts`).
+  - **URL state:** the interval lives in the address (`/?interval=annual`), so Back and "Change plan" keep it. Back restores the scroll position.
+  - **States:**
+    - loading placeholders sized to the real cards (no layout jump);
+    - "Plans are temporarily unavailable" + Try again;
+    - "That plan isn't available" for bad checkout links.
+  - **Design system:**
+    - "night + coral" tokens in CSS variables;
+    - self-hosted Manrope (24.8 KB, SIL OFL);
+    - subgrid alignment across cards;
+    - skip link, amber focus ring, native radio switch;
+    - reduced-motion support; `scrollbar-gutter: stable`.
+  - `index.html`: favicon, theme-color, font preload, no white flash.
+- **Shared:** `isPlanId` / `isInterval` guards (BULU-4's server reuses them to validate checkout input).
+- **Server:** unchanged.
+- **Docs:** D-20–D-23; spec, plan, progress and screenshots in `docs/stories/BULU-3/`; `architecture.md` brought up to date.
+
+## Decisions
+- D-20: Bulu's identity is "night + coral", with one self-hosted variable font.
+- D-21: prices lead with what is charged, and savings are computed and never overstated ("Save 16%", not "~17%").
+- D-22: BULU-3 owns routing and the `/checkout` summary. Display-only validation; BULU-4 re-validates server-side.
+- D-23: a custom picker, not Stripe's Pricing Table (hosted-only redirect, no embedded mode, no own Checkout Sessions call).
+
+## How to test
+- `npm install && npm run dev` → http://localhost:5173 (needs a seeded test catalog: `npm run seed`)
+- `/`: three cards with monthly prices, Standard marked "Most popular". Switch to Annual → $89.99/$149.99/$199.99 per year, savings $17.89/$29.89/$39.89, URL `/?interval=annual`
+- Choose Standard → `/checkout?plan=standard&interval=annual` summary. "Change plan" and Back return to the picker on Annual
+- `/checkout?plan=gold&interval=monthly` → "That plan isn't available". `/nope` → branded 404
+- Keyboard only: Tab to the switch, arrow keys, Tab to "Choose …", Enter
+- Narrow the window to 375 px: the cards stack with no horizontal scroll
+- `npm run typecheck && npm test && npm run build` → 52 tests pass
+- Live: https://bulu-demo.fly.dev
+- No payment in this story (test card 4242 4242 4242 4242 arrives with BULU-4)
+
+## Acceptance criteria
+- [x] AC-1 Plans shown in order with live amounts and "Most popular": verified by a live browser check vs `/api/plans` at 1280/375/320 px
+- [x] AC-2 Annual shows the charge, monthly equivalent, $ saving and "Save 16%": verified by `pricing.test.ts` and the live browser check
+- [x] AC-3 Choose → summary; Change plan and Back keep the interval: verified by a live click and keyboard walk, plus the Back scroll position (186 → 186)
+- [x] AC-4 Bad checkout links → "That plan isn't available": verified by `plans.test.ts` guards and live fresh loads (`gold`, `weekly`, bare)
+- [x] AC-5 Loading placeholders, no jump: verified by live measurements (placeholder vs real within 0.1 px on both pages, 1280 and 375)
+- [x] AC-6 Error + Try again, no partial cards: verified live with `/api/plans` forced to 503 and network failure in an iframe
+- [x] AC-7 Keyboard and a11y: verified by a live Tab/arrow/Enter walk, the amber focus ring, one `h1`, AA contrast (computed), and the reduced-motion rule
+- [x] AC-8 375 px / 1280 px: verified live with no horizontal scroll at 375/320 and aligned cards at 1280
+- [x] AC-9 Branded 404: verified live at `/nope`
+- [x] AC-10 Live: all of the above on bulu-demo.fly.dev, including direct loads of `/checkout` links
+
+## Screenshots
+See `docs/stories/BULU-3/screenshots/`: desktop monthly and annual, checkout summary, plan unavailable, mobile 375, loading placeholders,
+narrow 320/375.
+```
+
+### Note material
+
+- **Built:** a branded plan picker where every amount comes from Stripe, with honest annual pricing (the charge first, the real dollar saving,
+  "Save 16%" rounded down), every state designed (loading, error, bad link, 404), and keyboard, mobile and reduced-motion support.
+- **Judgment calls:**
+  - a custom picker instead of Stripe's no-code Pricing Table, because the brief requires our own Checkout Sessions integration and D-6 chose Embedded Checkout;
+  - the URL carries the interval;
+  - placeholders are measured to match the real cards to the pixel.
+- **AI use:**
+  - `/story-start` and `/story-plan` for the spec and plan, with Stripe docs checked for the Pricing Table;
+  - `plinth-tech-lead` → `plinth-no-java` implemented G1 with TDD on the pricing helpers;
+  - the main session verified every AC live in Chrome.
+  - **Overrides:**
+    - the main session removed an `aria-label` the plan itself prescribed, because it broke WCAG 2.5.3;
+    - browser measurement found the loading placeholders jumping 4 px on desktop and 22 px on mobile, and they were fixed;
+    - `/code-review` found a never-ending-loading race and a Back-scroll bug. The user accepted 4 fixes and declined 2 nits.
