@@ -1,16 +1,18 @@
 import { useEffect } from 'react';
-import { Link, Route, Routes, useLocation } from 'react-router';
+import { Link, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlansPage } from './pages/PlansPage';
 
 export function App() {
   const { pathname } = useLocation();
+  const navigationType = useNavigationType();
 
   // A new page starts at the top (the interval switch only changes the query, so it doesn't scroll).
+  // Back and Forward (POP) are left to the browser, which returns the visitor to where they were.
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
 
   return (
     <>

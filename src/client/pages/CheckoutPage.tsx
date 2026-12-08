@@ -54,7 +54,8 @@ export function CheckoutPage() {
                   <li key={feature}>{feature}</li>
                 ))}
               </ul>
-              <Link className="text-link" to={`/?interval=${interval}`}>
+              {/* Same addresses as the picker uses: monthly is the default, so it has no param. */}
+              <Link className="text-link" to={interval === 'monthly' ? '/' : `/?interval=${interval}`}>
                 Change plan
               </Link>
             </section>

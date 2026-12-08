@@ -116,6 +116,25 @@ Run on https://bulu-demo.fly.dev with Claude in Chrome, in the main session.
 - typecheck and build pass; `npm test` 52/52. Screenshot: `screenshots/07-narrow-320-375-after-fixes.jpg`.
 - **Needs:** commit + `fly deploy`, then a quick live re-check.
 
+## 2026-12-07: /code-review fixes
+
+- **State before the fixes:** the polish fixes were committed (0ec1395), merged to `Develop`/`main`, pushed and deployed. The live site serves the new CSS.
+- **Findings:** `/code-review` (over the last two commits) returned 6. The user approved 1–4 and declined 5–6.
+- **(1) `usePlans` could stay on "loading" forever.** If the shared request finished between render and the effect, the effect returned early.
+  Now it sets the cached plans as ready.
+- **(2) The `/checkout` placeholder jumped.**
+  - The desktop-only placeholder rules (second description line, badge-height header) also hit the single summary placeholder. They're now scoped to `.plans`.
+  - Also fixed: the summary placeholder ended in a 48 px button shape, but the summary ends in a one-line "Change plan" link. Measured placeholder vs summary:
+    1280 px 382.8 vs 382.9, 375 px 369.6 vs 369.7. Plans grid unchanged (448.5 vs 448.6).
+- **(3) Back always scrolled to the top.** The scroll-to-top is now skipped for POP navigations (`useNavigationType`), so the browser restores the position.
+  Measured: scrolled 186 → choose Premium (0 on `/checkout`) → Back → 186.
+- **(4) "Change plan"** links to `/` for monthly and `/?interval=annual` for annual, the same addresses the picker uses.
+- **Declined:**
+  - (5) a bad `/checkout` link still fetches the plans (hooks can't be conditional; the server caches);
+  - (6) `Math.ceil` for the monthly equivalent (nearest cent is the honest display, and it changes no current price).
+- **Verification:** typecheck and build pass; `npm test` 52/52. No unit test for (1): it needs a DOM test environment, which the plan ruled out. The fix is two lines and was read.
+  Browser checks (2)–(4) ran on the local dev server.
+
 ## Next
 
-User: commit + `fly deploy`. Then the live re-check, `/code-review`, `/story-check BULU-3`, `/story-pr BULU-3`.
+User: commit + `fly deploy`. Then `/story-check BULU-3` (which re-checks live) and `/story-pr BULU-3`.

@@ -25,7 +25,11 @@ export function usePlans(): PlansState & { retry: () => void } {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (loaded) return;
+    // The shared request may have finished between this render and the effect: use its result, don't wait forever.
+    if (loaded) {
+      setResult({ state: 'ready', plans: loaded });
+      return;
+    }
     let active = true;
     loadPlans().then(
       (plans) => active && setResult({ state: 'ready', plans }),

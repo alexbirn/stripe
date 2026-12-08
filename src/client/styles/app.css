@@ -450,17 +450,18 @@ li {
   display: grid;
 }
 
-/* Only side by side do descriptions share a row tall enough for two lines (subgrid), and a header row as tall as the badge. */
+/* Only in the side-by-side plans grid do descriptions share a row tall enough for two lines (subgrid), and a header row as
+   tall as the badge. The single summary placeholder on /checkout keeps one line and no badge height. */
 .skeleton--wide-only {
   display: none;
 }
 
 @media (min-width: 900px) {
-  .skeleton--wide-only {
+  .plans .skeleton--wide-only {
     display: block;
   }
 
-  .plan-card--skeleton .plan-card__header {
+  .plans .plan-card--skeleton .plan-card__header {
     min-height: calc(2 * var(--space-1) + var(--text-xs) * var(--leading-normal));
   }
 }
@@ -478,6 +479,14 @@ li {
 .skeleton--button {
   height: 3rem;
   border-radius: var(--radius-pill);
+}
+
+/* The order summary ends in a one-line "Change plan" link, not a button. */
+.checkout__summary .skeleton--button {
+  width: 6.5rem;
+  height: 1em;
+  margin-block: calc((var(--leading-normal) - 1) / 2 * 1em);
+  border-radius: var(--radius-sm);
 }
 
 @keyframes shimmer {
