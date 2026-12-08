@@ -260,6 +260,8 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
 - **The portal returns there.**
 - **Why:** after a change in the portal, a page showing the checkout-time plan would be wrong. This also resolves BULU-5 review note 5
   (Billing showed the first payment rather than the recurring price).
-- **Amended 2026-12-08 (BULU-6 story-check):**
-  - Billing dates are formatted in **UTC**, as Stripe's portal, Dashboard and receipts show them. This replaces the visitor's time zone, which BULU-5 had accepted; side by side with the portal, a period ending at 02:50 UTC showed one day earlier.
-  - While a cancellation is pending, the lead line says "Your <plan> plan stays active until <date>."
+- **Amended 2026-12-08 (BULU-6 story-check and code review):**
+  - Billing dates are shown in the **Stripe account's time zone**, as Stripe's portal, Dashboard and receipts show them. This replaces the visitor's time zone, which BULU-5 had accepted.
+  - Bulu's account is set to `Etc/UTC` (read from the API), so the client formats dates in UTC. Supporting an account set to another zone is "with more time".
+  - The check: with the browser in America/Chicago, a period ending at 02:50 UTC on Dec 8 showed Dec 7 on our page but Dec 8 in the portal.
+  - While a cancellation is pending, the lead line says "Your <plan> plan won't renew.", and the "Cancels on <date>" row carries the date.

@@ -124,10 +124,11 @@ function Summary({ sessionId, summary, onCheckAgain }: SummaryProps) {
 function Subscribed({ sessionId, summary }: { sessionId: string; summary: Extract<SessionSummary, { state: 'complete' }> }) {
   const { planName, interval, amount, email, nextBillingDate, receiptUrl, cancelDate } = summary;
   const portal = usePortal(sessionId);
-  // A plan canceled in the portal still runs to the period end, so say when it stops rather than welcome (D-31).
-  const canceling = summary.subscription === 'canceling' && cancelDate;
+  // A plan canceled in the portal still runs to the period end: say it won't renew rather than welcome,
+  // and leave the date to the "Cancels on" row (D-31).
+  const canceling = summary.subscription === 'canceling';
   const lead = canceling
-    ? `Your ${planName ? `${planName} ` : ''}plan stays active until ${formatDate(cancelDate)}.`
+    ? `Your ${planName ? `${planName} ` : ''}plan won't renew.`
     : planName && `Welcome to ${planName}.`;
   return (
     <section className="confirmation" aria-labelledby="confirmation-title">
@@ -163,7 +164,7 @@ function Subscribed({ sessionId, summary }: { sessionId: string; summary: Extrac
             <dd>{formatDate(nextBillingDate)}</dd>
           </div>
         )}
-        {cancelDate && summary.subscription === 'canceling' && (
+        {canceling && cancelDate && (
           <div>
             <dt>Cancels on</dt>
             <dd>{formatDate(cancelDate)}</dd>

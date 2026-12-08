@@ -107,8 +107,134 @@
 - **Local check:** the local API returns `canceling` for the cancelled test subscription, with `cancelDate` 2027-12-08T02:50Z, and the lead renders "Your Bulu Premium plan stays active until December 8, 2027." This matches the portal.
 - **Not checked visually:** the browser extension was disconnected, so the updated card is checked on the live site after the deploy.
 
+## /code-review (2026-12-08, on 77fd7e6)
+
+| # | Finding | Decision |
+|---|---|---|
+| 1 | UTC may not be what Stripe shows; the account's time zone might be | Read-only probe: the account time zone is `Etc/UTC`, and the portal showed Dec 8 with the browser in Chicago. **No code change.** D-31 and the `formatDate` comment now say "the account's time zone, UTC on this account" |
+| 2 | "You're subscribed" while canceling | **No change.** It's true until the period ends, and the portal also calls the plan active |
+| 3 | The cancel date shown twice (lead and row) | **Fixed:** the lead now says "Your <plan> plan won't renew."; the row keeps the date |
+| 4 | Canceling with no date looked active | **Fixed with 3:** the lead depends on `canceling` alone |
+| 5 | The UTC test only catches a regression west of UTC | **Fixed:** added a 23:30Z case |
+| 6 | Commits went to `main` with `fix(Bulu): …` messages | User: will use `BULU-<n>: …` on the feature branch from BULU-7 on |
+
+- **Review fixes made** (plinth-no-java). The main session re-ran typecheck ✔, 197/197 tests ✔ and build ✔. The pricing tests also pass with `TZ=Asia/Tokyo` and `TZ=America/Chicago`.
+
+## Live check after the review-fix deploy (2026-12-08)
+
+- **Cancelled subscription:** "You're subscribed", "Your Bulu Premium plan won't renew.", "Cancels on December 8, 2027". The date now matches the portal; `cancels.jpg` was replaced with this view.
+- **Active Basic subscription:** "Welcome to Bulu Basic.", "Next payment January 8, 2027", matching the portal's "due Jan 8, 2027".
+- **Round trip:** the live portal round trip still works.
+- **Open item:** the portal still says **"Bulu sandbox"**. That name comes from the sandbox itself, not the Public business name. The user can rename the sandbox (Dashboard → account/sandbox switcher → Manage sandboxes → rename), or leave it.
+
+## 2026-12-08: PR text
+
+- **Story check:** no open issues. 1) and 3) are fixed, 2) is done by the user; the code review is resolved (fixes 3–5, notes for 1 and 6).
+- **Git state:** the code is on `main` up to f286691. The code-review round was restored from `stash@{0}` (it had been stashed during a rebase), so the working tree matches what's deployed.
+
+### Commit message (the restored review round plus the docs)
+
+```text
+BULU-6: Address code review and record the live check
+
+- The lead line while canceling says the plan won't renew; the "Cancels on" row alone carries the date.
+- A 23:30 UTC date test catches a time-zone regression east of UTC too.
+- D-31 and the formatDate comment say dates follow the Stripe account's time zone (UTC on Bulu's account).
+- Progress: code-review decisions and the live check after the deploy. The cancels screenshot is refreshed.
+```
+
+### PR title
+
+`BULU-6: Manage subscription with the Stripe Customer Portal`
+
+### PR description
+
+```markdown
+## Summary
+A subscriber can now click **Manage subscription** on the success page to open Stripe's Customer Portal. There they can switch
+between the six Bulu plans, update their card, see invoices or cancel. When they come back, the page shows the subscription as it
+is now. Upgrades are charged the prorated difference straight away; downgrades and cancellations take effect at the end of the period.
+
+## Changes
+- **Seed:**
+  - `npm run seed` also creates or updates one Customer Portal configuration (`metadata.app = bulu`). It allows price switching among
+    the six Bulu prices, card updates, invoice history, and cancel at period end with a reason.
+  - It compares only the fields it owns, ignoring order, and deactivates any duplicates. Re-runs report `unchanged`.
+- **Server:**
+  - `POST /api/portal-sessions {sessionId}`: checks the id, retrieves the Checkout Session, and requires it to be complete and paid with a customer.
+    - It opens the portal with the Bulu configuration (looked up once, then cached) and returns to `<APP_ORIGIN>/return?session_id=…`.
+    - Errors: 400 `invalid_session`, 404 `session_not_found`, 409 `not_subscribed`, 503 `portal_unavailable` (with a seed hint in the log).
+      Every response is `no-store`.
+    - The client sends only the session id. The server decides the customer, configuration and return URL, and the portal URL is never logged.
+  - `/api/checkout-sessions/:id` now shows the **live subscription**: its current price, plan and amount (the recurring price), plus
+    `subscription: active | canceling | ended` and `cancelDate`. Plan names come from the catalog. Success is still decided by the checkout alone (D-27).
+- **Client:**
+  - Manage subscription is the primary action. While it works it shows "Opening…" and is disabled; on failure an inline alert offers a retry;
+    a `pageshow` reset stops it sticking after the browser's back button.
+  - When a cancellation is pending, "Cancels on" replaces Next payment and the lead says the plan won't renew. An ended subscription gets its own card with See plans.
+  - Billing dates are shown in the account's time zone (UTC), matching the portal and receipts.
+- **Shared:** `SessionSummary` gains `subscription` and `cancelDate`; new `PortalSessionResponse`.
+- **Docs:**
+  - D-29, D-30 and D-31 (with an amendment).
+  - README: the seed now configures the portal, and an `rk_test_` key needs Customer portal write.
+  - `architecture.md`.
+  - BULU-6 spec, plan, progress and screenshots.
+
+## Decisions
+- **D-29:** the seed configures the Customer Portal in code. Its look is the one manual step (Dashboard → Branding).
+- **D-30:** upgrades are charged now (`always_invoice`); downgrades wait for period end (`decreasing_item_amount`, `shortening_interval`).
+- **D-31:** the success page shows the subscription as it is now, and the portal returns there.
+  - Amended: dates follow the Stripe account's time zone (UTC).
+  - Amended: while canceling, the lead says the plan won't renew.
+
+## How to test
+- `npm install && npm run seed && npm run dev` → http://localhost:5173. The seed's last row should read `portal configuration created`; run it
+  again and it should read `unchanged`.
+- Subscribe to Standard monthly with `4242 4242 4242 4242` → success → **Manage subscription** opens the portal.
+- Update plan → Premium, Annual → "Amount due today" (prorated) → Confirm and pay → Return to Bulu.
+  The page shows "Bulu Premium · $199.99 billed yearly", and the Dashboard shows a paid `subscription_update` invoice.
+- Update plan → Basic monthly → "Updates on <period end>", nothing due.
+- Cancel plan → pick a reason → Return. The page shows "Your Bulu Premium plan won't renew." and "Cancels on <date>", the same date as the portal.
+- `curl -X POST localhost:4242/api/portal-sessions -H 'Content-Type: application/json' -d '{}'` → 400. An unknown `cs_test_…` id → 404.
+  A declined, open session → 409.
+- Run `npm test`: 197 tests.
+
+## Acceptance criteria
+- [x] AC-1 The seed sets up exactly one portal configuration. Verified by 11 unit tests, the seed output (created, then unchanged) and a read-only API check.
+- [x] AC-2 Manage subscription opens the portal and returns to the same `/return`. Verified live on bulu-demo.fly.dev.
+- [x] AC-3 Standard monthly → Premium annual is charged now. Verified: a $185.00 `subscription_update` invoice, paid.
+- [x] AC-4 A downgrade waits for period end. Verified in the portal: "Updates on Dec 8, 2027", nothing due.
+- [x] AC-5 Cancel at period end with a reason. Verified: reason prompt shown; `cancel_at` set, the subscription still active, feedback `unused`.
+- [x] AC-6 The page shows the subscription as it is now. Verified live after a switch and after a cancel. The ended state is covered by unit tests.
+- [x] AC-7 The API refuses bad requests. Verified by live curl (400, 404, 409, `no-store`, `{url}` only) and 21 unit tests.
+- [x] AC-8 Inline error and retry. Verified with a simulated 503 in the browser.
+- [x] AC-9 Branded portal. Verified: Bulu navy and coral after the Dashboard Branding step.
+- [x] AC-10 Live. Verified on https://bulu-demo.fly.dev; 375 px has no overflow.
+
+## Screenshots
+- `docs/stories/BULU-6/screenshots/portal.jpg`: the branded portal
+- `docs/stories/BULU-6/screenshots/switched.jpg`: back on Bulu after upgrading to Premium annual
+- `docs/stories/BULU-6/screenshots/cancels.jpg`: pending cancellation
+- `docs/stories/BULU-6/screenshots/portal-error.jpg`: inline error
+- `docs/stories/BULU-6/screenshots/cancels-375.png`: 375 px
+- `docs/stories/BULU-6/screenshots/success-live.jpg`: live success card with Manage subscription
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+### Note material
+- **Built:** subscription management through Stripe's Customer Portal, configured in code by the seed rather than clicked together in the Dashboard. A reviewer's own test keys reproduce it, and every rule is versioned. The success page reads the live subscription, so a plan switch or cancellation shows up as soon as the customer returns.
+- **Judgment calls:**
+  - Upgrades are invoiced immediately, so the demo shows real money moving in the Dashboard. Downgrades and cancellations wait for period end, so nobody is refunded mid-term.
+  - Billing dates follow the Stripe account's time zone, so Bulu's page, the portal and the receipts agree. This came out of comparing them side by side, where our date was a day off.
+  - Portal access through the session-id link (D-11) is an accepted demo trade-off; in production it would sit behind sign-in.
+- **AI use:**
+  - The spec questions were grounded in docs.stripe.com and the SDK types. plinth-tech-lead → plinth-no-java built it, tests first (42 new tests).
+  - Live verification in Claude in Chrome proved the open assumptions: an API-created configuration needs no Dashboard default, and the portal's monthly/annual toggle works. It also found that the portal sets `cancel_at`, not `cancel_at_period_end`; the code read both.
+  - /code-review flagged the UTC choice. A read-only API check showed the account's time zone is UTC, so the code stayed and the decision text was corrected.
+
 ## Next
 
-1. Commit, then `fly deploy`.
-2. `/code-review`.
-3. `/story-pr BULU-6`.
+1. Commit (`BULU-6: …`).
+2. `git stash drop` (stash@{0} is now redundant).
+3. BULU-7 (polish and submission).

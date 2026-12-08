@@ -68,8 +68,10 @@ describe('formatDate', () => {
     expect(formatDate('2027-12-08T12:00:00.000Z')).toBe('December 8, 2027');
   });
 
-  // Stripe's portal and receipts show UTC dates; in US time zones this instant is still December 7.
+  // Stripe's portal and receipts show UTC dates; in US time zones this instant is still December 7,
+  // and east of UTC the late one is already December 9.
   it('uses the UTC calendar day', () => {
     expect(formatDate('2027-12-08T02:50:22.000Z')).toBe('December 8, 2027');
+    expect(formatDate('2027-12-08T23:30:00.000Z')).toBe('December 8, 2027');
   });
 });
