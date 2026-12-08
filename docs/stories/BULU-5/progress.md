@@ -118,6 +118,112 @@
   - Checked on a local production build: "Your payment wasn't completed" is one line at 1280; the success card is unchanged apart from the heading; one h1 in every view (loading "Confirming your subscription"); loading and success cards are both 576 px wide, at heights 435 → 502.
   - typecheck ✔, 154/154 ✔, build ✔.
 
+- **Live after the polish deploy:**
+  - every view is a 576 px card with a 32 px heading on one line at 1280 (not completed, not found, success);
+  - loading has exactly one (hidden) h1, "Confirming your subscription";
+  - the success actions are unchanged.
+  - Screenshots `success-1280-live.jpg` and `not-completed-live.jpg` were replaced with the new design.
+
+## 2026-12-07: PR text
+
+The latest /story-check has no open issues: polish 1 and 2 are done and verified live; the time-zone note was accepted in the plan.
+The code is committed (eef0979, be081de, 663de89) on `main`. Only the docs below are uncommitted.
+
+### Commit message (remaining uncommitted docs)
+
+```text
+BULU-5: Record live verification and refresh screenshots
+
+Progress log for the story-check polish and its live check. The success and not-completed screenshots
+now show the shared confirmation card.
+```
+
+### PR title
+
+`BULU-5: Verified success page`
+
+### PR description
+
+```markdown
+## Summary
+After paying, a new subscriber lands on a success page built from what Stripe says now. It shows the plan, the amount
+billed, the email, the next payment date, and a link to Stripe's hosted receipt. A payment that wasn't completed, an
+expired or unknown checkout, or a Stripe outage never looks like success. This completes the brief: pick a plan →
+subscribe → see that the payment went through.
+
+## Changes
+- **Server:**
+  - `GET /api/checkout-sessions/:id` checks the id format (`cs_test_`/`cs_live_`) before calling Stripe, then does one
+    `checkout.sessions.retrieve` (expanding line items' price and product, subscription, invoice).
+  - It returns a fixed summary with `Cache-Control: no-store`. Errors: 400 `invalid_session`, 404 `session_not_found`,
+    503 `confirmation_unavailable`.
+  - `toSessionSummary` maps the session to `complete` (complete + paid), `processing`, `open` or `expired`. Success depends
+    on Stripe's status alone; the plan name, plan and interval are best-effort.
+  - The plan comes from the lookup key, else from the Product id plus the recurring interval, so a re-seed never breaks an
+    old confirmation.
+- **Client:**
+  - `/return` page with one card per state:
+    - success: plan, billing, email, next payment, View receipt, Back to Bulu;
+    - processing, with Check again;
+    - not completed, with Return to checkout for the same plan;
+    - expired, with See plans;
+    - not found, with See plans;
+    - couldn't confirm, with Try again.
+  - A same-size loading card, and a fresh state for each session id.
+- **Shared:** the `SessionSummary` type and the `parseLookupKey`, `planFromProductId` and `intervalFromStripe` helpers.
+- **Docs:** spec, plan, progress and screenshots in `docs/stories/BULU-5/`; D-27 and D-28; README now says the full flow is live.
+
+## Decisions
+- **D-27:** success means Stripe says `complete` and paid. Complete but unpaid is "processing". Display fields never turn a
+  paid session into an error.
+- **D-28:** the session lookup is narrow and uncached: id format checked first, fixed summary, `no-store`. Whoever holds the
+  link can see the plan and email (accepted with D-11 for a test-mode demo).
+
+## How to test
+- `npm install && npm run dev` → http://localhost:5173 (`.env` needs the test keys; run `npm run seed` once).
+- Choose Basic → Monthly and pay with `4242 4242 4242 4242` (any future date, any CVC, any ZIP).
+  → `/return` shows "You're subscribed", Bulu Basic, $8.99 billed monthly, your email and the next payment date.
+  → View receipt opens Stripe's hosted invoice. Refresh: identical.
+- Start another checkout and pay with `4000 0000 0000 0002` (an inline decline). In the Dashboard, open that session
+  (Checkout → Sessions), copy its id, and visit `/return?session_id=<id>` → "Your payment wasn't completed" → Return to checkout.
+- Visit `/return` and `/return?session_id=abc` → "We couldn't find that checkout".
+- `curl -i localhost:4242/api/checkout-sessions/abc` → 400 `invalid_session`, `Cache-Control: no-store`.
+- Run `npm test`: 154 tests.
+
+## Acceptance criteria
+- [x] AC-1 API summary. Verified by a live GET: exactly the agreed keys and `no-store`; `session-summary.test.ts`.
+- [x] AC-2 Success page. Verified by a live 4242 payment; the receipt opens `invoice.stripe.com` (paid $8.99); refresh is identical.
+- [x] AC-3 Unfinished payment. Verified live with the declined session → "wasn't completed" → Return to checkout loads a new form.
+- [x] AC-4 Expired. Verified by a unit test (can't be produced on demand).
+- [x] AC-5 Paid but pending → processing. Verified by unit tests (can't be produced with the enabled methods).
+- [x] AC-6 Bad or unknown ids. Verified live: a missing id makes no request; `abc` and an unknown id show not-found; the API returns 400 / 404.
+- [x] AC-7 Stripe down. Verified live with a simulated 503: neutral copy and Try again, which then shows success.
+- [x] AC-8 Loading. Verified live: busy state with "Confirming your subscription"; switching ids shows loading first.
+- [x] AC-9 A declined card never shows success. Verified live (same session as AC-3).
+- [x] AC-10 Live, and the brief is met. Verified: all of the above on https://bulu-demo.fly.dev; the README is updated.
+
+## Screenshots
+- `docs/stories/BULU-5/screenshots/success-1280-live.jpg`
+- `docs/stories/BULU-5/screenshots/success-375-live.jpg`
+- `docs/stories/BULU-5/screenshots/not-completed-live.jpg`
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+### Note material
+- **Built:** the verified success page that completes the brief. `/return` never trusts the redirect: one server-side retrieve
+  decides the state, and only `complete` + paid is shown as success, with Stripe's own hosted receipt as proof.
+- **Judgment calls:**
+  - The page fails safe in both directions. An unreadable session shows "couldn't confirm", never a guess; but cosmetic gaps
+    (a deleted Product, a moved lookup key after a re-seed) never hide a real payment.
+  - Return to checkout starts a fresh session instead of resuming the open one, so it can't double-charge.
+- **AI use:**
+  - The spec and plan were checked against the installed SDK types, plus read-only probes of a real session (expand depth, receipt source, 404 code).
+  - plinth-tech-lead → plinth-no-java built it, tests first.
+  - /code-review caught a real bug: a re-seed would strand paid customers on a 503. It also caught a stale view, and copy that claimed an unverified outcome.
+  - Claude in Chrome paid with 4242 and 4000…0002 on the live site.
+  - I overrode the agent's 24px heading after measuring alternatives in the browser.
+
 ## Next
 
-`/code-review`, `/story-check BULU-5`, `/story-pr BULU-5`. After that, M2 is met and the live URL can be shared.
+Commit the docs. M2 is met: the live URL can be shared. Then `/story-start BULU-6` (Customer Portal).
