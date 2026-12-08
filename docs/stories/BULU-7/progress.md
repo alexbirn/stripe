@@ -90,9 +90,127 @@ F-2 and F-3 go into G2 · T1.
 - `submission/note.md` (about 1,100 words, under the four headings, each claim citing D-n) and `submission/demo-script.md` (setup, flow, Dashboard examples, payment-method toggle, questions and answers).
 - Both are gitignored (D-32). The user edits the note's voice and adds the repo URL.
 
+## G4 · V2 final live check (2026-12-08)
+
+- **Deploy:** the live CSS asset `index-27KmV9pU.css` matches the local build of the committed G2 code. `/api/health` is ok.
+- **Live, at 1280 px:**
+  - "That plan isn't available" (`bad-plan-live.jpg`) and the 404 (`404-live.jpg`) render in the card.
+  - The console has no errors.
+- **Live, at 375 px** (`mobile-375-live.png`): `/`, `/checkout` (Premium annual), `/return` with an existing paid session, and the 404.
+  - `scrollWidth` is 360 on every page.
+  - `/checkout` hides the feature list.
+  - `/return` shows "Your Bulu Premium plan won't renew · Cancels on December 8, 2027".
+- **U2 / F-1:** **cosmetic, accepted by the user.** Checkout's authorization line and the portal keep the sandbox's name ("Bulu sandbox"). No change.
+- **U3** (live 4242 payment) and **U4** (payment-method toggle rehearsal) are the user's own manual steps. The local payment run in V1 covers the payment path for AC-1.
+- **Hygiene (AC-6):**
+  - `git ls-files` contains nothing from `submission/`, and `git check-ignore` confirms both drafts are ignored.
+  - The only full-length key in tracked files is the publishable `pk_test_` key in `fly.toml` (D-13). Every other match is placeholder text.
+
+## /story-check (2026-12-08)
+
+**Scope:**
+- The story diff runs from BULU-6 (`45551db`) to the working tree. `main`, `Develop` and the feature branch are all at `6db4a2c`, and `Develop` is 3 commits ahead of `origin/Develop`.
+- It covers 15 files, all in the plan's checklist. The code change is small (72 lines, markup and CSS only).
+- **Uncommitted:** this log and 3 V2 screenshots.
+
+**Checks:**
+- **Build:** typecheck ✔ · tests 197/197 ✔ · build ✔.
+- **Secrets:** none in the diff, and no `STRIPE_SECRET_KEY` in `src/client`.
+- **Code hygiene:** the only `console.log` is the server's startup line, which is intended. No TODOs, and no placeholder copy in the README or the client.
+- **Tracked files:** nothing from `dist/`, `.env` or `submission/`.
+
+**AC evidence:**
+
+| AC | Result | Evidence |
+|---|---|---|
+| AC-1 | Pass | V1, run locally: the decline shows inline, 4242 → success, and portal → back works. Live at 1280 and 375: every page renders with no overflow and no console errors. 375 px payment run: logged as covered (R-2) |
+| AC-2 | Pass | R-1 to R-6 each have a decision; the accepted fixes pass the checks. The user chose to skip a whole-app review (the stories were reviewed one by one) |
+| AC-3 | Pass | README: live URL → try-it → cards → what's inside (D-n) → `.env` and 3 commands → deploy → links. No placeholder |
+| AC-4 | Pass | `submission/note.md`: 4 headings, about 980 words, claims cite D-n, ignored by git |
+| AC-5 | Pass | `submission/demo-script.md`: flow, Dashboard examples ($185.00 proration invoice, pending cancel), Cash App Pay toggle, portal, questions and answers; ignored by git |
+| AC-6 | Pass | Only the `pk_test_` key in `fly.toml` is tracked; no private files are tracked |
+| AC-7 | Pass, with an accepted exception | The live site matches the README's steps. "Bulu sandbox" stays as a cosmetic issue the user accepted (F-1) |
+
+**Open:** none that block. U3 (live 4242 payment) and U4 (toggle rehearsal) are optional rehearsals for the user.
+
+## PR text (2026-12-08)
+
+**Commit message** (for the remaining uncommitted change):
+
+```text
+BULU-7: Record final live check and story check
+
+V2 evidence (live at 1280 and 375 px, hygiene) and the /story-check result, with three live screenshots.
+```
+
+**PR title:** `BULU-7: Polish pass, reviewer-first README and submission prep`
+
+**PR description:**
+
+```markdown
+## Summary
+The demo is ready to submit. The error pages match the rest of the flow, mobile checkout gets to the payment form sooner, and the README
+tells a reviewer within a minute what to click and which test card to use.
+
+## Changes
+- **Client:**
+  - "That plan isn't available" and the 404 page use the same card as the success page.
+  - On narrow screens, the checkout summary hides its feature list (Stripe's own summary sits right below it).
+  - Markup and CSS only. The unused `.message-page` styles are removed.
+- **Docs:**
+  - README rewritten reviewer-first: live URL, a try-it path, test cards (success, decline, 3D Secure), what's inside (with D-n), run
+    locally, deploy, repo guide.
+  - `docs/architecture.md` brought up to date: the portal flow, the live subscription read, the seed configures the portal, Cash App
+    Pay instead of PayPal, the 404 route, and the not-built list.
+  - `.gitignore` ignores the private `submission/` folder.
+  - The BULU-7 story folder: spec, plan, progress log, screenshots.
+
+## Decisions
+- [D-32](docs/decisions.md): the submission note and the demo script are private working files in a gitignored `submission/` folder.
+- [D-33](docs/decisions.md): the Stripe test data is kept as demo material (a proration invoice, a scheduled downgrade, a pending cancel).
+
+## How to test
+- Live: https://bulu-demo.fly.dev
+  - `/checkout?plan=bad&interval=weekly` and `/no-such-page` show the card.
+  - `/checkout?plan=premium&interval=annual` at 375 px shows a compact summary.
+- Local: create `.env` as described in the README, then `npm install && npm run seed && npm run dev` → http://localhost:5173.
+  - Pick a plan and pay with 4242 4242 4242 4242 (any future date, CVC and ZIP) → success page → Manage subscription → back.
+- `npm run typecheck && npm test && npm run build` (197 tests).
+
+## Acceptance criteria
+- [x] AC-1 Whole-flow check: V1 locally (decline, 4242, portal → back) and live at 1280 and 375 px; findings F-1 to F-4 decided.
+- [x] AC-2 Code review: R-1 to R-6 decided and fixed where accepted.
+- [x] AC-3 Reviewer-first README with no placeholder: read through, and every command exists in `package.json`.
+- [x] AC-4 Submission note draft: four headings, about 980 words, citing D-n; gitignored (`git check-ignore`).
+- [x] AC-5 Demo script: the flow, the Dashboard examples, the payment-method toggle, the portal, questions and answers; gitignored.
+- [x] AC-6 Repo hygiene: only the `pk_test_` key in `fly.toml` is tracked; no private files.
+- [x] AC-7 The live site matches the README. "Bulu sandbox" in Checkout and the portal is accepted as cosmetic (F-1).
+
+## Screenshots
+`docs/stories/BULU-7/screenshots/`: `bad-plan-live.jpg`, `404-live.jpg`, `mobile-375-live.png`, `decline-local.jpg`.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+### Note material
+
+- **Built:** a polish pass driven by a whole-flow walk at desktop and 375 px, not by guesswork.
+  - It found the error pages lagging behind the redesigned success card.
+  - It found the plan shown twice on mobile checkout, which pushed the payment form about 600 px down.
+  - Both were fixed in markup and CSS only.
+- **Judgment calls:**
+  - The note and demo script stay private (D-32), and the test data stays as demo material (D-33).
+  - "Bulu sandbox" was accepted as a cosmetic issue rather than worked around.
+  - A whole-app code review was skipped, because every story had already been reviewed on its own diff.
+- **AI use:**
+  - The main session ran the browser walk (local payments, live read-only checks, and 375 px checks in same-origin iframes because the
+    window wouldn't resize).
+  - plinth-tech-lead → plinth-no-java built the fixes and the README.
+  - The main session drafted the note and script from the decision log and each story's note material.
+  - `/code-review` on the docs-only diff found six consistency issues: four were fixed, one was logged as covered, and one (a commit-message
+    format slip) was left alone instead of rewriting history.
+
 ## Next
 
-1. Commit G2 (6 files, `BULU-7: …`) and `fly deploy`.
-2. U2: the sandbox name still shows as "Bulu sandbox" in Checkout. Check where the name is set.
-3. U3: one live 4242 payment. U4: rehearse switching a payment method off and on.
-4. V2: final live check, then `/story-check BULU-7` and `/story-pr BULU-7`.
+1. Commit this log and the screenshots (message above). Push `Develop`.
+2. Before submitting: add the repo URL to `submission/note.md` and edit its voice. Optionally rehearse U3 and U4.
