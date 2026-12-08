@@ -3,7 +3,8 @@
 A fictional streaming service demoing **Stripe Billing subscriptions with Checkout Sessions**: pick a
 plan, choose monthly or annual billing, subscribe, and see a confirmed success page.
 
-> Work in progress. Live URL, plan details and the full write-up will be added here.
+> Work in progress. The plan picker and embedded Checkout are live. The verified success page (`/return`) comes next: until it
+> ships, a completed test payment ends on the "Page not found" page. The full write-up will be added here.
 
 ## Run locally
 
@@ -35,7 +36,8 @@ One-time setup (PowerShell, with `flyctl` logged in):
    fly launch --no-deploy --copy-config --name bulu-demo --region iad --no-db --ha=false
    git checkout -- fly.toml; Remove-Item -Recurse .github
    ```
-2. In `fly.toml`, replace the `VITE_STRIPE_PUBLISHABLE_KEY` placeholder with your test **publishable** key (it is public by design).
+2. In `fly.toml`, replace the `VITE_STRIPE_PUBLISHABLE_KEY` placeholder with your test **publishable** key (it is public by design),
+   and set `APP_ORIGIN` to your app's URL (Checkout returns customers there).
 3. Store the secret key as a fly secret, read from `.env` so it never shows on screen or in shell history.
    (Avoid piping into `fly secrets import` from PowerShell: it can prepend a BOM to the name and the import fails.)
    ```powershell

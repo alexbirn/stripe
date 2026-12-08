@@ -113,6 +113,123 @@
   5. No rate limit → **no** (already out of scope; with more time).
 - Fixes delegated to plinth-no-java.
 
+- **Review fixes verified** (main session: 87/87 tests, typecheck, build) **and live after deploy:**
+  - new sessions' `return_url` = `https://bulu-demo.fly.dev/return?…` (from `APP_ORIGIN`);
+  - a ~200 KB body → 413 `invalid_request`; `{bad` → 400 `invalid_json`; `gold` → 400 `invalid_plan`; a valid body → 200 `{clientSecret}`;
+  - the Premium annual form loads at $199.99.
+  - A spoofed `Host` can't reach the app through fly's proxy (it routes by host), so `APP_ORIGIN` is defence in depth. The coder's local smoke showed it overrides a spoofed `Host`.
+  - **Not browser-tested:** blocked Stripe.js (fix 1) and the no-key case (fix 4). Both are covered by code review, typecheck and build.
+
+## 2026-12-07: /story-check
+
+- **Checkout:** `main` at 5e64597. Develop, the feature branch and main all contain HEAD. The diff is against e90ad1a (the pre-story base).
+- **Mechanical:** typecheck ✔ · `npm test` 87/87 ✔ · build ✔ · no lint script.
+- **Secrets:** the only hit is the placeholder `sk_test_invalid` in the plan. `STRIPE_SECRET_KEY` is not used in `src/client`.
+- **Trust boundary and cleanliness:** trust boundary ✔ (only `planId`/`interval` are read; the Price comes from the catalog). No `console.log`, TODOs or debugger statements.
+- **Files:** match the plan's checklist, plus `README.md` and `fly.toml` (review fix 2) and `cspell.json` (plan phase). No accidental files.
+- **UI:** walked the flow on the live site in G3 and the post-fix recheck (summary → form → decline → 4242 → `/return` 404 until BULU-5; failure → Try again; Change plan; 375 px).
+- **ACs:** AC-1…AC-11 have evidence (G3 table). Partial: AC-3 and AC-10's missing-key branch were checked locally or by code only.
+- **Issues raised:** `docs/architecture.md` drift (payment methods, `return_url` origin, the "rejected" wording); the completed-payment 404 (BULU-5, agreed).
+
+- **Story-check issues resolved (user: docs only):** `docs/architecture.md` now covers payment methods (D-26), the trust-boundary wording and the `return_url` origin (`APP_ORIGIN`). `README.md` states the `/return` 404 until BULU-5 and the `APP_ORIGIN` deploy step.
+
+## 2026-12-07: PR text
+
+The latest /story-check has no open issues: the architecture drift is fixed and the `/return` 404 is agreed and documented until BULU-5.
+The code is already committed (ff2e698, 5e64597) and is on `Develop` and `main`. Only the docs below are uncommitted.
+
+### Commit message (remaining uncommitted docs)
+
+```text
+BULU-4: Sync architecture and README with Embedded Checkout
+
+Architecture now lists the payment methods the account offers (D-26), says a client-sent
+Price ID or amount is ignored rather than rejected, and takes return_url from APP_ORIGIN (D-25).
+README notes that a completed payment ends on the 404 until BULU-5, and adds the APP_ORIGIN deploy step.
+```
+
+### PR title
+
+`BULU-4: Embedded Checkout for subscriptions`
+
+### PR description
+
+```markdown
+## Summary
+A subscriber who chose a plan can now pay without leaving Bulu. Stripe's Embedded Checkout sits next to the order
+summary, offers the payment methods enabled in the Dashboard, and creates the Customer and an active Subscription
+on exactly the Price the page showed.
+
+## Changes
+- **Server:**
+  - `POST /api/checkout-sessions` reads only `planId` and `interval`, takes the Price from the validated catalog cache,
+    and creates a Checkout Session (`mode: subscription`, `ui_mode: embedded_page`, one line item, `adaptive_pricing` off,
+    branding in code). It returns only `{ clientSecret }`.
+  - Errors: 400 `invalid_plan`, 400 `invalid_json`, 4xx `invalid_request` for other body errors, and 503 `checkout_unavailable`.
+  - `return_url` comes from `APP_ORIGIN` in production (from the request in dev).
+  - The catalog keeps a lookup-key → Price-id map next to the public plans. Ids never leave the server.
+- **Client:**
+  - `PaymentPanel` creates the session and mounts `EmbeddedCheckoutProvider`/`EmbeddedCheckout` in the panel BULU-3 reserved.
+  - It shows a placeholder while loading. If the session request or Stripe.js fails, it shows "Payment is temporarily unavailable" with Try again.
+  - A new plan or interval gets a new session, and React StrictMode doesn't create duplicates.
+  - The publishable key is read through `import.meta.env`, so it is now in the bundle.
+- **Shared:** the `CheckoutSessionResponse` type.
+- **Config:** `@stripe/stripe-js@^10.5.0` and `@stripe/react-stripe-js@^8.0.0`; `APP_ORIGIN` in `fly.toml`.
+- **Docs:** spec, plan, progress and screenshots in `docs/stories/BULU-4/`; D-24, D-25 and D-26; architecture and README synced.
+
+## Decisions
+- **D-24:** Checkout is branded in code with `branding_settings` (dark, coral, pill, Inter). CSS can't cross Stripe's iframe.
+- **D-25:** the server alone decides what is charged. It sets the session params and error codes, and `return_url` comes from `APP_ORIGIN`.
+- **D-26:** payment methods are whatever the test account offers: Cards (+ Apple/Google Pay), Link (+ instant Bank),
+  Cash App Pay, Klarna and Amazon Pay. PayPal isn't available. Amends D-7.
+
+## How to test
+- `npm install && npm run dev` → http://localhost:5173 (`.env` needs the test keys; run `npm run seed` once).
+- Choose Standard → Annual → the summary shows $149.99 billed yearly and the payment form loads beside it.
+- Pay with `4000 0000 0000 0002` (any future date, any CVC, any ZIP) → an inline decline, and you stay on the page.
+  Then pay with `4242 4242 4242 4242` → you're redirected to `/return?session_id=…`, which shows the 404 until BULU-5.
+- Stripe Dashboard (test) → Customers: a new customer with an **active** Standard annual subscription and a **paid** $149.99 invoice.
+- Tampering checks:
+  - `curl -X POST localhost:4242/api/checkout-sessions -H 'content-type: application/json' -d '{"planId":"gold","interval":"annual"}'` → 400 `invalid_plan`.
+  - The same with `-d '{bad'` → 400 `invalid_json`.
+- Click "Change plan", then Monthly → Premium → a new form at $19.99/month.
+- Run `npm test`: 87 tests.
+
+## Acceptance criteria
+- [x] AC-1 The right session. Verified by retrieving the completed live session in Stripe, and by `checkout.test.ts`.
+- [x] AC-2 Tampering is rejected or ignored. Verified by live curl (400s) and the unit tests. A local retrieve showed `priceId`/`quantity` ignored.
+- [x] AC-3 Checkout unavailable → 503. Verified by a local smoke test with an invalid key. Not forced live.
+- [x] AC-4 Branded form beside the summary. Verified by screenshots at 1280 and 375. The summary never moves, and the dark form is legible.
+- [x] AC-5 4242 subscribes. Verified live: redirected to `/return`, active Subscription, paid $149.99 invoice.
+- [x] AC-6 Payment methods. Verified from the live form and the session's `payment_method_types` (D-26).
+- [x] AC-7 A decline stays on the form. Verified live with 4000…0002, then 4242 on the same form.
+- [x] AC-8 Failure, Try again, and bad links. Verified live with a simulated failed request: the panel message, Try again, and the form mounting. Bad links send no request.
+- [x] AC-9 Change plan starts fresh. Verified live: Premium monthly at $19.99.
+- [x] AC-10 Keys in the bundle. Verified on the live bundle: `pk_test_` ×1, no `sk_`/`rk_`. The missing-key branch was checked by code review.
+- [x] AC-11 Live. All of the above ran on https://bulu-demo.fly.dev; `return_url` is the fly origin.
+
+## Screenshots
+- `docs/stories/BULU-4/screenshots/checkout-1280-live.jpg`
+- `docs/stories/BULU-4/screenshots/checkout-375-live.jpg`
+- `docs/stories/BULU-4/screenshots/payment-unavailable-live.jpg`
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+### Note material
+- **Built:** Embedded Checkout on the Checkout Sessions API. A server-only trust boundary decides the Price from the validated catalog,
+  and the client's choice is just a plan and an interval. Branding is in code, so the Stripe iframe looks like Bulu without a Dashboard step.
+- **Judgment calls:**
+  - The panel fetches the client secret itself instead of using `fetchClientSecret`, so a failure shows Bulu's own message.
+  - Payment methods stayed in the Dashboard. PayPal was unavailable; Klarna, Amazon Pay and Link's instant Bank were kept on purpose (D-26).
+  - Shipping BULU-4 before the success page was explicit sequencing: nothing unverified is ever shown as "success".
+- **AI use:**
+  - The main session wrote the spec and plan, checking Stripe facts against the installed SDK types and docs.stripe.com.
+  - plinth-tech-lead → plinth-no-java implemented it, tests first.
+  - /code-review found the blank panel when Stripe.js is blocked, and a Host-derived `return_url`. Both were fixed.
+  - Claude in Chrome ran a real 4242 payment and checked the result read-only through the API.
+  - I overrode the plan's "Host is acceptable" risk call after review, and dropped the suggested rate limit as out of scope.
+
 ## Next
 
-User: decide the two polish notes. Then `/code-review`, `/story-check BULU-4`, `/story-pr BULU-4`, and BULU-5 straight after.
+Commit the docs. Then `/story-start BULU-5` (verified success page) before sharing the live URL.

@@ -94,16 +94,19 @@ their own keys. After seeding, Stripe is the source of truth for copy and amount
 | Standard | Ad-free, 2 screens, HD | $14.99 | $149.99 |
 | Premium | Ad-free, 4 screens, 4K + downloads | $19.99 | $199.99 |
 
-## Payment methods (D-7)
+## Payment methods (D-7, D-26)
 
-Dashboard-managed: no `payment_method_types` and no `allowed_payment_method_types` in code. Enable these in test mode: Cards,
-Apple Pay, Google Pay, Link, PayPal, Cash App Pay. All of them support subscriptions in Checkout for US/USD. Demo point:
+Dashboard-managed: no `payment_method_types` and no `allowed_payment_method_types` in code. Enabled in test mode: Cards
+(with Apple Pay and Google Pay on supporting devices), Link (including its instant Bank payments), Cash App Pay, Klarna and Amazon Pay.
+PayPal wasn't available to the account. Delayed methods such as ACH Direct Debit stay off: a streaming signup needs instant access.
+Embedded Checkout needs the site's domain registered under Payment method domains for Apple Pay and Google Pay. Demo point:
 turning on a method needs no deploy.
 
 ## Security
 
 - `STRIPE_SECRET_KEY` only in `src/server` and in fly secrets. The client gets only `VITE_STRIPE_PUBLISHABLE_KEY` at build time.
-- The trust boundary is `POST /api/checkout-sessions`: input is validated against the catalog, so arbitrary Price IDs and amounts are rejected.
+- The trust boundary is `POST /api/checkout-sessions`: only `planId` and `interval` are read and validated, and the Price comes from the
+  server's catalog. A Price ID, amount or quantity in the body is ignored (D-25).
 - The success page shows server-retrieved state, never query-string claims.
 - Portal access via `session_id` is an accepted demo trade-off (D-11).
 
@@ -112,7 +115,8 @@ turning on a method needs no deploy.
 A multi-stage Dockerfile runs `npm ci`, builds the client with `VITE_STRIPE_PUBLISHABLE_KEY` as a build arg, then compiles the
 server. The runtime image runs `node dist/server/index.js` with `NODE_ENV=production`. `fly.toml` defines the HTTP service,
 a `/api/health` check, and one always-on Machine in `iad` (`auto_stop_machines = "off"`, `min_machines_running = 1`; D-14), so reviewers never hit a cold start. Secrets are
-set with `fly secrets set STRIPE_SECRET_KEY=…`. `return_url` is built from the request origin, so local and fly both work.
+set with `fly secrets set STRIPE_SECRET_KEY=…`. `return_url` uses `APP_ORIGIN` (set in `fly.toml`) in production, never the client-controlled `Host` header, and falls back to
+the request origin in local dev (D-25).
 
 ## Deliberately not built (feeds "what I'd do with more time")
 
