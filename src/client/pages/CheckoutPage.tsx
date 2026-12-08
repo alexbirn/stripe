@@ -71,13 +71,15 @@ export function CheckoutPage() {
 
 function PlanUnavailable() {
   return (
-    <section className="message-page">
+    <section className="confirmation">
       <title>Bulu · Checkout</title>
       <h1 className="page-title">That plan isn't available</h1>
-      <p className="message-page__lead">The link may be out of date. Pick one of our plans to continue.</p>
-      <Link className="button" to="/">
-        See plans
-      </Link>
+      <p className="confirmation__lead">The link may be out of date. Pick one of our plans to continue.</p>
+      <div className="confirmation__actions">
+        <Link className="button" to="/">
+          See plans
+        </Link>
+      </div>
     </section>
   );
 }

@@ -10,5 +10,8 @@ dist/
 # The original assessment PDF stays local; docs/brief.md holds the requirements.
 docs/*.pdf
 
+# The submission note and demo script are private working files (D-32).
+submission/
+
 # Claude Code: shared config (CLAUDE.md, commands, settings.json) is committed; personal overrides are not.
 .claude/settings.local.json

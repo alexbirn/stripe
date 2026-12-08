@@ -551,11 +551,21 @@ li {
   border: 0;
 }
 
+/* Stacked, Stripe's own summary follows ours: keep the plan, price and Change plan, and leave the features to the
+   two-column layout, so the payment form starts sooner (F-3). Covers the loading placeholder too, so nothing jumps. */
+.checkout__summary .feature-list {
+  display: none;
+}
+
 @media (min-width: 900px) {
   .checkout {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     align-items: start;
     gap: var(--space-6);
+  }
+
+  .checkout__summary .feature-list {
+    display: grid;
   }
 }
 
@@ -563,32 +573,7 @@ li {
   align-self: start;
 }
 
-/* ---------- Message pages (not found, plan unavailable) ---------- */
-.message-page {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-4);
-  max-width: 36rem;
-  margin-inline: auto;
-  padding-block: var(--space-8);
-  text-align: center;
-}
-
-.message-page__code {
-  color: var(--color-accent);
-  font-size: var(--text-display);
-  font-weight: var(--weight-black);
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.message-page__lead {
-  margin-bottom: var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--text-lg);
-}
-
-/* ---------- Confirmation (/return, success) ---------- */
+/* ---------- Confirmation card (/return outcomes, plan unavailable, not found) ---------- */
 .confirmation {
   display: grid;
   justify-items: center;
@@ -632,6 +617,15 @@ li {
 .confirmation__lead {
   color: var(--color-text-muted);
   font-size: var(--text-lg);
+}
+
+/* The 404's decorative code. */
+.confirmation__code {
+  color: var(--color-accent);
+  font-size: var(--text-display);
+  font-weight: var(--weight-black);
+  letter-spacing: -0.04em;
+  line-height: 1;
 }
 
 /* Label left, value right; a long email wraps under its label on a narrow screen. */

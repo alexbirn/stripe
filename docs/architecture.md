@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **Approved** (2026-12-06). Decisions referenced as D-n live in `docs/decisions.md`.
+Status: **Approved** (2026-12-06), brought up to date 2026-12-08 (BULU-7). Decisions referenced as D-n live in `docs/decisions.md`.
 Stripe facts checked against docs.stripe.com on 2026-12-06 (build-subscriptions embedded and hosted guides,
 Checkout Sessions create reference, payment-method support, Customer Portal integration).
 
@@ -40,20 +40,21 @@ sequenceDiagram
   SV->>ST: checkout.sessions.create(mode: subscription,<br/>ui_mode: embedded_page, return_url: /return?session_id={CHECKOUT_SESSION_ID})
   SV-->>UI: client_secret
   UI->>ST: <EmbeddedCheckout/> mounts with client_secret
-  C->>ST: pays (card, Apple/Google Pay, Link, PayPal…)
+  C->>ST: pays (card, Apple/Google Pay, Link, Cash App Pay…; D-26)
   ST-->>UI: redirect to /return?session_id=cs_…
   UI->>SV: GET /api/checkout-sessions/:id
-  SV->>ST: checkout.sessions.retrieve(id, expand subscription, line_items)
-  SV-->>UI: {status, plan, interval, amount, email, next billing date}
-  alt status = complete
+  SV->>ST: checkout.sessions.retrieve(id, expand line_items, subscription, invoice)
+  SV-->>UI: {state, plan, interval, amount, email, next billing date}, from the live subscription (D-31)
+  alt state = complete
     UI-->>C: success page
-  else status = open
+  else state = open
     UI-->>C: back to checkout (payment didn't complete)
   end
   C->>UI: "Manage subscription"
   UI->>SV: POST /api/portal-sessions {sessionId}
   SV->>ST: billing_portal.sessions.create(customer from session)
   SV-->>UI: portal url → redirect
+  C->>ST: switch plan (upgrades charged now, downgrades at period end, D-30) or cancel at period end
   ST-->>UI: portal (Bulu configuration, D-29) returns to /return?session_id=cs_…, which shows the subscription as it is now (D-31)
 ```
 
@@ -64,6 +65,7 @@ sequenceDiagram
 | `/` | Landing + plan picker: 3 plan cards and a monthly/annual toggle that shows the annual saving. |
 | `/checkout?plan=…&interval=…` | Order summary next to `<EmbeddedCheckout/>` (`@stripe/react-stripe-js`). |
 | `/return?session_id=…` | Reads the real session state, then shows success, retry, or an error. Has the "Manage subscription" button. |
+| any other path | Not found, with a way back to the plans. |
 
 - Dependencies: `@stripe/stripe-js`, `@stripe/react-stripe-js`, `react-router` (three routes and deep-linkable URLs).
 - Styling: hand-written CSS with design tokens (CSS variables) and an original Bulu look. Embedded Checkout picks up the
@@ -75,19 +77,22 @@ sequenceDiagram
 |---|---|---|
 | `GET /api/plans` | Catalog: plan copy **and** amounts read from Stripe Products and Prices by lookup key (D-16); `src/shared/plans.ts` only gives ids and display order | Cached in memory for 5 minutes; a stale copy is served if Stripe fails (D-18) |
 | `POST /api/checkout-sessions` | Validates `{planId, interval}`, resolves the lookup key to a Price, creates an embedded subscription session | Client never sends an amount or Price ID |
-| `GET /api/checkout-sessions/:id` | Retrieves the session and returns only what the success page needs | Never returns raw Stripe objects |
-| `POST /api/portal-sessions` | Creates a Customer Portal session for the customer on that Checkout Session | D-11 |
+| `GET /api/checkout-sessions/:id` | Retrieves the session and returns only what the success page needs. Success means `complete` and paid (D-27); plan, billing and dates come from the live subscription, so a portal change shows on return (D-31) | Never returns raw Stripe objects; uncached (D-28) |
+| `POST /api/portal-sessions` | Creates a Customer Portal session for the customer on that Checkout Session, with the seeded Bulu configuration | D-11, D-29 |
 | `GET /api/health` | fly.io health check | exists |
 
 - Stripe Node SDK v23. The API version is pinned explicitly in the client constructor.
 - Errors: Stripe errors are logged server-side and mapped to a small `{error: {code, message}}` shape. The UI has copy for each.
-- Tests: a few `vitest` tests on the trust boundary only (catalog validation, plan → lookup key, response mapping).
+- Tests: `vitest` unit tests, mostly on the trust boundary (catalog validation, plan → lookup key, response and session-summary
+  mapping, portal eligibility), plus the client's money, saving and date helpers.
 
 ## Catalog (Stripe, seeded from `scripts/catalog.ts`)
 
 3 Products × 2 recurring Prices, addressed by **lookup keys** (D-9), such as `bulu_standard_monthly`. A reproducible
 `npm run seed` script creates or updates them idempotently in any test account, so a reviewer can run the demo on
-their own keys. After seeding, Stripe is the source of truth for copy and amounts (D-16). The seeded lineup:
+their own keys. The seed also creates or updates the one Bulu Customer Portal configuration (switch between the six
+prices, update the card, cancel at period end; D-29, D-30). After seeding, Stripe is the source of truth for copy and
+amounts (D-16). The seeded lineup:
 
 | Plan | Pitch | Monthly | Annual (≈2 months free) |
 |---|---|---|---|
@@ -125,5 +130,5 @@ the request origin in local dev (D-25).
 
 Accounts/auth plus a database synced by webhooks (the D-5 alternative). Webhook-driven access provisioning
 (`checkout.session.completed`, `customer.subscription.*`, `invoice.payment_failed`). Free trials. Promotion codes.
-Stripe Tax. Adaptive Pricing / international methods (SEPA, Bacs). A "behind the scenes" demo panel. Accounts v2
-customer objects.
+Stripe Tax. Adaptive Pricing / international methods (SEPA, Bacs). A "behind the scenes" demo panel. End-to-end tests
+(Playwright) in CI. Accounts v2 customer objects.

@@ -72,7 +72,27 @@ F-2 and F-3 go into G2 · T1.
 | R-5 | Three screenshots weren't referenced | **Fixed:** each is cited in V1 |
 | R-6 | "Four commands" was miscounted | **Fixed:** "a `.env` file and three commands" |
 
+## G2: implemented (2026-12-08)
+
+- **Implemented** via plinth-tech-lead → plinth-no-java, T1–T4.
+- **Checks re-run by the main session:** typecheck ✔, 197/197 tests ✔, build ✔. `git check-ignore` confirms `submission/` is ignored.
+- **Local visual check:**
+  - "That plan isn't available" and the 404 now sit in the `/return` card.
+  - Mobile `/checkout` shows only the name, price, savings and Change plan, with no overflow at 375.
+  - Desktop is unchanged.
+- **Extra one-line fixes accepted in `architecture.md`**, all corrections to facts that had gone stale: PayPal → Cash App Pay (D-26), the summary expand and shape, the test line, and the 404 route.
+- **Still open:**
+  - Checkout's authorization line still says **"Bulu sandbox"** after the rename (seen locally on 2026-12-08). To recheck in V2.
+  - `architecture.md` lists "Accounts v2 customer objects", which isn't on the roadmap's parked list. Kept as a real "with more time" item.
+
+## G3: drafted (2026-12-08)
+
+- `submission/note.md` (about 1,100 words, under the four headings, each claim citing D-n) and `submission/demo-script.md` (setup, flow, Dashboard examples, payment-method toggle, questions and answers).
+- Both are gitignored (D-32). The user edits the note's voice and adds the repo URL.
+
 ## Next
 
-1. Commit the G1 notes and screenshots (`BULU-7: Record whole-flow check and review triage`), so the tree is clean.
-2. `/implement-spec docs/stories/BULU-7/BULU-7.plan.md G2`: T1 (F-2, F-3), T2 README, T3 `.gitignore`, T4 architecture.
+1. Commit G2 (6 files, `BULU-7: …`) and `fly deploy`.
+2. U2: the sandbox name still shows as "Bulu sandbox" in Checkout. Check where the name is set.
+3. U3: one live 4242 payment. U4: rehearse switching a payment method off and on.
+4. V2: final live check, then `/story-check BULU-7` and `/story-pr BULU-7`.
