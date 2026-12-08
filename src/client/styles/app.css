@@ -582,6 +582,105 @@ li {
   font-size: var(--text-lg);
 }
 
+/* ---------- Confirmation (/return, success) ---------- */
+.confirmation {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  max-width: 32rem;
+  margin: var(--space-7) auto 0;
+  padding: var(--space-7) var(--space-5) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+/* A coral ring with the feature list's check mark, larger. */
+.confirmation__check {
+  position: relative;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 2px solid var(--color-accent);
+  border-radius: 50%;
+}
+
+.confirmation__check::before {
+  content: '';
+  position: absolute;
+  top: 1.05rem;
+  left: 0.95rem;
+  width: 1.4rem;
+  height: 0.7rem;
+  border-bottom: 3px solid var(--color-accent);
+  border-left: 3px solid var(--color-accent);
+  transform: rotate(-45deg);
+}
+
+.confirmation__lead {
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+}
+
+/* Label left, value right; a long email wraps under its label on a narrow screen. */
+.confirmation__details {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.confirmation__details > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding-block: var(--space-2);
+}
+
+.confirmation__details dt {
+  color: var(--color-text-muted);
+}
+
+.confirmation__details dd {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Wraps, so a second button (BULU-6) fits beside or under the first. */
+.confirmation__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-2);
+}
+
+.confirmation__check--skeleton {
+  border: 0;
+}
+
+.confirmation__check--skeleton::before {
+  content: none;
+}
+
+.skeleton--heading {
+  width: 70%;
+  height: calc(var(--leading-tight) * 1em);
+  font-size: var(--text-h1);
+}
+
+.confirmation__button-skeleton {
+  width: 10rem;
+  margin-top: var(--space-2);
+}
+
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,

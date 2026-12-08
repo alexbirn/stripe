@@ -3,8 +3,9 @@
 A fictional streaming service demoing **Stripe Billing subscriptions with Checkout Sessions**: pick a
 plan, choose monthly or annual billing, subscribe, and see a confirmed success page.
 
-> Work in progress. The plan picker and embedded Checkout are live. The verified success page (`/return`) comes next: until it
-> ships, a completed test payment ends on the "Page not found" page. The full write-up will be added here.
+> The full flow is live: pick a plan, pay in embedded Checkout (test card `4242 4242 4242 4242`), and land on a success
+> page (`/return`) that reads the session back from Stripe, so it shows success only when Stripe says it's paid. The full
+> write-up will be added here.
 
 ## Run locally
 

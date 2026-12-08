@@ -1,9 +1,11 @@
 import express, { type ErrorRequestHandler, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ApiError, CheckoutSessionResponse } from '../shared/plans.js';
+import Stripe from 'stripe';
+import type { ApiError, CheckoutSessionResponse, SessionSummary } from '../shared/plans.js';
 import { createCatalog, fetchLivePrices, logSafeReason } from './catalog.js';
 import { checkoutSessionParams, parseCheckoutRequest, publicOrigin } from './checkout.js';
+import { SUMMARY_EXPAND, isSessionId, toSessionSummary } from './session-summary.js';
 import { getStripe } from './stripe.js';
 
 // Express exists only because Checkout Sessions must be created with the Stripe secret key,
@@ -50,6 +52,27 @@ app.post('/api/checkout-sessions', async (req, res) => {
   } catch (error) {
     console.error(`POST /api/checkout-sessions: ${logSafeReason(error)}`);
     sendError(res, 503, 'checkout_unavailable', 'Payment is temporarily unavailable. Please try again shortly.');
+  }
+});
+
+// The return page's truth: the session as Stripe sees it now, never the redirect alone (D-27). Uncached (D-28).
+app.get('/api/checkout-sessions/:id', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const { id } = req.params;
+  if (!isSessionId(id)) {
+    sendError(res, 400, 'invalid_session', 'That is not a checkout session id.');
+    return;
+  }
+  try {
+    const session = await getStripe().checkout.sessions.retrieve(id, { expand: SUMMARY_EXPAND });
+    res.json(toSessionSummary(session) satisfies SessionSummary);
+  } catch (error) {
+    if (error instanceof Stripe.errors.StripeError && error.code === 'resource_missing') {
+      sendError(res, 404, 'session_not_found', 'No checkout session has that id.');
+      return;
+    }
+    console.error(`GET /api/checkout-sessions/:id: ${logSafeReason(error)}`);
+    sendError(res, 503, 'confirmation_unavailable', 'We could not confirm the subscription right now. Please try again shortly.');
   }
 });
 

@@ -29,6 +29,13 @@ export function lookupKey(plan: PlanId, interval: Interval): string {
   return `bulu_${plan}_${interval}`;
 }
 
+/** The plan and interval behind one of our lookup keys (the inverse of `lookupKey`), or `null` for any other value. */
+export function parseLookupKey(key: unknown): { planId: PlanId; interval: Interval } | null {
+  const [prefix, planId, interval, ...rest] = typeof key === 'string' ? key.split('_') : [];
+  if (prefix !== 'bulu' || !isPlanId(planId) || !isInterval(interval) || rest.length > 0) return null;
+  return { planId, interval };
+}
+
 /** The custom Stripe Product id for a plan, e.g. `bulu_basic`. Both of a plan's Prices must belong to it (D-19). */
 export function productId(plan: PlanId): string {
   return `bulu_${plan}`;
@@ -63,6 +70,25 @@ export interface PlansResponse {
 export interface CheckoutSessionResponse {
   clientSecret: string;
 }
+
+/**
+ * `GET /api/checkout-sessions/:id`: what the return page shows, read from Stripe on every request (D-27).
+ * Only `complete` means the payment went through. Its optional details are null rather than hiding a real success.
+ */
+export type SessionSummary =
+  | {
+      state: 'complete';
+      planId: PlanId;
+      planName: string;
+      interval: Interval;
+      amount: Money;
+      email: string | null;
+      nextBillingDate: string | null;
+      receiptUrl: string | null;
+    }
+  | { state: 'processing'; planName: string }
+  | { state: 'open'; planId: PlanId; interval: Interval }
+  | { state: 'expired' };
 
 /** The body of every `/api` error response. */
 export interface ApiError {

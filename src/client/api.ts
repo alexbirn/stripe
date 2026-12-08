@@ -1,4 +1,15 @@
-import type { CheckoutSessionResponse, Interval, PlanId, PlansResponse } from '../shared/plans';
+import type { CheckoutSessionResponse, Interval, PlanId, PlansResponse, SessionSummary } from '../shared/plans';
+
+/** A non-2xx `/api` response. The status tells "no such thing" (4xx) from "try again" (5xx). */
+export class ApiResponseError extends Error {
+  override name = 'ApiResponseError';
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
 
 /** `GET /api/plans`. Throws on a network error or a non-2xx response (e.g. 503 when Stripe is unreachable, D-18). */
 export async function fetchPlans(): Promise<PlansResponse> {
@@ -16,4 +27,11 @@ export async function createCheckoutSession(planId: PlanId, interval: Interval):
   });
   if (!res.ok) throw new Error(`POST /api/checkout-sessions failed with ${res.status}`);
   return ((await res.json()) as CheckoutSessionResponse).clientSecret;
+}
+
+/** `GET /api/checkout-sessions/:id`: the session as Stripe sees it now (D-27). Throws `ApiResponseError` on a non-2xx response. */
+export async function fetchSessionSummary(sessionId: string): Promise<SessionSummary> {
+  const res = await fetch(`/api/checkout-sessions/${encodeURIComponent(sessionId)}`);
+  if (!res.ok) throw new ApiResponseError(res.status, `GET /api/checkout-sessions/:id failed with ${res.status}`);
+  return (await res.json()) as SessionSummary;
 }

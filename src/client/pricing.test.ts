@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Plan, PlanId } from '../shared/plans';
-import { annualSaving, formatMoney, monthlyEquivalent, savingPercent } from './pricing';
+import { annualSaving, formatDate, formatMoney, monthlyEquivalent, savingPercent } from './pricing';
 
 const usd = (amount: number) => ({ amount, currency: 'usd' as const });
 
@@ -60,5 +60,12 @@ describe('savingPercent', () => {
 
   it('is null when no plan saves', () => {
     expect(savingPercent([plan('basic', 1000, 12000), plan('standard', 1000, 12000)])).toBeNull();
+  });
+});
+
+describe('formatDate', () => {
+  // Midday UTC is the same calendar day in every time zone the tests might run in.
+  it('writes the month out in full', () => {
+    expect(formatDate('2027-12-08T12:00:00.000Z')).toBe('December 8, 2027');
   });
 });

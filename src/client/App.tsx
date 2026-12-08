@@ -3,6 +3,7 @@ import { Link, Route, Routes, useLocation, useNavigationType } from 'react-route
 import { CheckoutPage } from './pages/CheckoutPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlansPage } from './pages/PlansPage';
+import { ReturnPage } from './pages/ReturnPage';
 
 export function App() {
   const { pathname } = useLocation();
@@ -30,6 +31,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<PlansPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/return" element={<ReturnPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

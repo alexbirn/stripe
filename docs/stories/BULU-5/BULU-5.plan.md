@@ -1,5 +1,5 @@
 # BULU-5: Verified success page — Implementation Plan
-Status: Draft
+Status: Approved (2026-12-07)
 Execution tracking: this plan (no OpenSpec)
 
 ## Source & derivation

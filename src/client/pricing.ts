@@ -1,8 +1,13 @@
-// Money helpers for the price display (D-21). Every amount comes from /api/plans in cents; the client holds none.
+// Money and date display helpers (D-21). Every amount comes from the API in cents; the client holds none.
 import type { Money, Plan } from '../shared/plans';
 
 export function formatMoney({ amount, currency }: Money): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount / 100);
+}
+
+/** An ISO timestamp as a date, e.g. "December 8, 2027", in the visitor's time zone. */
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date(iso));
 }
 
 /** What an annual price works out to per month, rounded to the cent. */

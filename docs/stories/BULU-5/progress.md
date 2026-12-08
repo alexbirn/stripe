@@ -21,6 +21,34 @@
 - A3: does `session.invoice` hold the first invoice in subscription mode, or must it come from `subscription.latest_invoice`? Settled in `/story-plan`.
 - U1: what Stripe returns for a well-formed but unknown `cs_test_…` id (expected 404 `resource_missing`).
 
+## 2026-12-07: /story-plan
+
+- No `design.md` (no new dependency or architecture choice; D-27/D-28 cover it).
+- **A3 and U1 settled** with a read-only retrieve of the completed BULU-4 session:
+  - the expand works in one call (272 ms);
+  - `session.invoice.hosted_invoice_url` is the receipt;
+  - the email is in `customer_details.email`;
+  - the period end is on the subscription item;
+  - an unknown id → `resource_missing` 404.
+- **Plan approved:** the user committed it and ran `/implement-spec`. Status set to Approved afterwards (it had been committed as Draft).
+
+## 2026-12-07: /implement-spec G1 (T1–T4)
+
+- plinth-tech-lead → plinth-no-java. Skills applied: 054 (T1 and `formatDate` tests first), 053, stripe-best-practices.
+- **Main session re-checked:** typecheck ✔ · `npm test` 130/130 ✔ · build ✔. Read `session-summary.ts` and the route: they match D-27/D-28.
+- **Coder's local smoke** (built server, read-only):
+  - complete → 200 with the exact AC-1 keys and `no-store`;
+  - open → `{state, planId, interval}`;
+  - `abc` / `..` → 400 `invalid_session`;
+  - unknown id → 404 `session_not_found`;
+  - bad key → 503 `confirmation_unavailable`.
+- **Deviations accepted:**
+  - `parseLookupKey` tests live in `src/shared/plans.test.ts`;
+  - fail-safe throws (→ 503) for a complete session with no amount, a non-USD currency, or an unexpanded or deleted Product;
+  - an id longer than 200 characters → 400;
+  - a new `ApiResponseError` in `api.ts`.
+- **Left for G3:** the UI at 375 px and the loading-placeholder size.
+
 ## Next
 
-`/story-plan BULU-5`.
+User: review locally, commit G1, `fly deploy`. Then G3 (T5) in the main session.
