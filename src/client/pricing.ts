@@ -5,9 +5,9 @@ export function formatMoney({ amount, currency }: Money): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount / 100);
 }
 
-/** An ISO timestamp as a date, e.g. "December 8, 2027", in the visitor's time zone. */
+/** An ISO timestamp as a date, e.g. "December 8, 2027", in UTC, as Stripe's portal and receipts show it. */
 export function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date(iso));
+  return new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(iso));
 }
 
 /** What an annual price works out to per month, rounded to the cent. */

@@ -124,6 +124,11 @@ function Summary({ sessionId, summary, onCheckAgain }: SummaryProps) {
 function Subscribed({ sessionId, summary }: { sessionId: string; summary: Extract<SessionSummary, { state: 'complete' }> }) {
   const { planName, interval, amount, email, nextBillingDate, receiptUrl, cancelDate } = summary;
   const portal = usePortal(sessionId);
+  // A plan canceled in the portal still runs to the period end, so say when it stops rather than welcome (D-31).
+  const canceling = summary.subscription === 'canceling' && cancelDate;
+  const lead = canceling
+    ? `Your ${planName ? `${planName} ` : ''}plan stays active until ${formatDate(cancelDate)}.`
+    : planName && `Welcome to ${planName}.`;
   return (
     <section className="confirmation" aria-labelledby="confirmation-title">
       <title>Bulu · You're subscribed</title>
@@ -131,7 +136,7 @@ function Subscribed({ sessionId, summary }: { sessionId: string; summary: Extrac
       <h1 id="confirmation-title" className="page-title">
         You're subscribed
       </h1>
-      {planName && <p className="confirmation__lead">Welcome to {planName}.</p>}
+      {lead && <p className="confirmation__lead">{lead}</p>}
       <dl className="confirmation__details">
         {planName && (
           <div>

@@ -64,8 +64,12 @@ describe('savingPercent', () => {
 });
 
 describe('formatDate', () => {
-  // Midday UTC is the same calendar day in every time zone the tests might run in.
   it('writes the month out in full', () => {
     expect(formatDate('2027-12-08T12:00:00.000Z')).toBe('December 8, 2027');
+  });
+
+  // Stripe's portal and receipts show UTC dates; in US time zones this instant is still December 7.
+  it('uses the UTC calendar day', () => {
+    expect(formatDate('2027-12-08T02:50:22.000Z')).toBe('December 8, 2027');
   });
 });
