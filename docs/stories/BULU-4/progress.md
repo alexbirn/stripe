@@ -77,6 +77,31 @@
 - **Known edge (outside ACs):** if js.stripe.com fails to load, the panel shows Stripe's empty container instead of our message.
   With more time.
 
+## 2026-12-07: G2 + G3 (T6) verification
+
+- **G2 (user):** committed G1 and deployed. In the Dashboard, PayPal isn't available (U2 → left out); Klarna and Amazon Pay are kept (**D-26** amends D-7).
+- **G3:** live on https://bulu-demo.fly.dev, Claude in Chrome, plus read-only Stripe API calls (secret key loaded from `.env` by Node, never printed).
+
+| AC | Result | Evidence |
+|---|---|---|
+| AC-1 | Pass | Retrieved the completed live session: `subscription`, `embedded_page`, `bulu_standard_annual` ×1, USD, $149.99, branding `#0e0b1f`/`#ff6b5a`/pill/inter |
+| AC-2 | Pass | Live POSTs: gold / weekly / `Standard` / `{}` → 400 `invalid_plan`; `{bad` → 400 `invalid_json`. Extra fields ignored (G1 smoke: retrieved session `bulu_standard_annual` ×1 despite `priceId`/`quantity: 9`) |
+| AC-3 | Pass (local) | G1 smoke: bad secret key → 503 `checkout_unavailable`, logged without secrets. Not forced live |
+| AC-4 | Pass | 1280 + 375 screenshots. Summary and panel tops fixed (135 / 528 px at 375) from placeholder to form; the panel grows downward 512 → 901 px as Stripe renders. No horizontal overflow at 375. A4: the form draws its fields on a white card over the dark background, so it is legible; no fallback needed |
+| AC-5 | Pass | 4242 → redirected to `https://bulu-demo.fly.dev/return?session_id=…` (404 until BULU-5, as agreed). Stripe: session `complete`/`paid`, Subscription **active** on `bulu_standard_annual`, invoice **paid** $149.99 |
+| AC-6 | Pass | The form offers Apple Pay, Link, Amazon Pay, Card, Google Pay, Cash App Pay, Klarna, Bank (Link). `payment_method_types` matches D-26 |
+| AC-7 | Pass | 4000 0000 0000 0002 → inline "Your credit card was declined…", URL unchanged; then 4242 on the same form succeeded (the AC-5 payment) |
+| AC-8 | Pass | Session request failed in-tab → summary stays, panel "Payment is temporarily unavailable." + Try again → form mounts, focus on the Payment region (2 POSTs: fail, success). `plan=gold` and `interval=weekly` → "That plan isn't available", 0 POSTs |
+| AC-9 | Pass | Change plan → Monthly → Premium → new form at $19.99/month |
+| AC-10 | Pass | Live bundle: `pk_test_` ×1, `sk_`/`rk_` 0. The missing-key branch is covered by code (`getStripe()` → null → panel message); not forced live |
+| AC-11 | Pass | All of the above on the live site; `return_url` = `https://bulu-demo.fly.dev/return?session_id={CHECKOUT_SESSION_ID}` |
+
+- **Screenshots:** `screenshots/checkout-1280-live.jpg`, `checkout-375-live.jpg`, `payment-unavailable-live.jpg`.
+- **Stripe test data created:** 1 Customer with an active Standard annual Subscription; the decline attempt; a few open sessions (expire in 24 h).
+- **Polish notes for /story-check:**
+  1. Stripe's form repeats the plan name and price above the wallets (its own summary), so the price shows twice side by side at 1280.
+  2. "Bank — $5 back" is Link's bank payment, which D-7/D-26 didn't name. Check whether it settles instantly (D-7 left delayed methods off).
+
 ## Next
 
-User: review locally (`npm run dev`), decide PayPal / Klarna / Amazon Pay in the Dashboard, commit G1, `fly deploy` (U2). Then G3 (T6) in the main session.
+User: decide the two polish notes. Then `/code-review`, `/story-check BULU-4`, `/story-pr BULU-4`, and BULU-5 straight after.
