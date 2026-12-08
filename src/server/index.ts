@@ -1,8 +1,10 @@
 import express, { type ErrorRequestHandler, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ApiError } from '../shared/plans.js';
-import { createCatalog, fetchLivePrices } from './catalog.js';
+import type { ApiError, CheckoutSessionResponse } from '../shared/plans.js';
+import { createCatalog, fetchLivePrices, logSafeReason } from './catalog.js';
+import { checkoutSessionParams, parseCheckoutRequest } from './checkout.js';
+import { getStripe } from './stripe.js';
 
 // Express exists only because Checkout Sessions must be created with the Stripe secret key,
 // which can never ship to the browser. Keep this file thin: /api routes + static hosting.
@@ -14,6 +16,8 @@ function sendError(res: Response, status: number, code: string, message: string)
   res.status(status).json({ error: { code, message } } satisfies ApiError);
 }
 
+// fly.io's proxy terminates TLS: trust its X-Forwarded-Proto so return_url is https in production.
+app.set('trust proxy', 1);
 app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
@@ -29,10 +33,41 @@ app.get('/api/plans', async (_req, res) => {
   }
 });
 
+// The server alone decides what is charged: the body names a plan, the catalog supplies the Price (D-25).
+app.post('/api/checkout-sessions', async (req, res) => {
+  const choice = parseCheckoutRequest(req.body);
+  if (!choice) {
+    sendError(res, 400, 'invalid_plan', 'Choose basic, standard or premium, billed monthly or annual.');
+    return;
+  }
+  try {
+    const priceId = await catalog.priceId(choice.planId, choice.interval);
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const session = await getStripe().checkout.sessions.create(checkoutSessionParams({ priceId, origin }));
+    if (!session.client_secret) throw new Error('Checkout Session has no client_secret');
+    res.json({ clientSecret: session.client_secret } satisfies CheckoutSessionResponse);
+  } catch (error) {
+    console.error(`POST /api/checkout-sessions: ${logSafeReason(error)}`);
+    sendError(res, 503, 'checkout_unavailable', 'Payment is temporarily unavailable. Please try again shortly.');
+  }
+});
+
 // Unknown API paths get a JSON 404, never the SPA's index.html.
 app.use('/api', (req, res) => {
   sendError(res, 404, 'not_found', `No API route for ${req.method} ${req.originalUrl}`);
 });
+
+const apiErrorHandler: ErrorRequestHandler = (error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+  // express.json() rejects a malformed body before any route runs.
+  if (error?.type === 'entity.parse.failed') {
+    sendError(res, 400, 'invalid_json', 'The request body is not valid JSON.');
+    return;
+  }
+  console.error('Unhandled API error:', error instanceof Error ? error.message : error);
+  sendError(res, 500, 'internal_error', 'Something went wrong.');
+};
+app.use('/api', apiErrorHandler);
 
 // Production: serve the Vite build and let the React router handle non-API paths.
 if (process.env.NODE_ENV === 'production') {
@@ -42,13 +77,6 @@ if (process.env.NODE_ENV === 'production') {
     res.sendFile(path.join(clientDir, 'index.html'));
   });
 }
-
-const apiErrorHandler: ErrorRequestHandler = (error, _req, res, next) => {
-  if (res.headersSent) return next(error);
-  console.error('Unhandled API error:', error instanceof Error ? error.message : error);
-  sendError(res, 500, 'internal_error', 'Something went wrong.');
-};
-app.use('/api', apiErrorHandler);
 
 app.listen(port, () => {
   console.log(`Bulu server listening on http://localhost:${port}`);

@@ -20,6 +20,8 @@
     "seed": "tsx --env-file-if-exists=.env scripts/seed.ts"
   },
   "dependencies": {
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.5.0",
     "express": "^5.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

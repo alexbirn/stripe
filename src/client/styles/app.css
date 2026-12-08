@@ -523,15 +523,26 @@ li {
   margin-top: var(--space-5);
 }
 
+/* The reserved min-height holds the placeholder, then Stripe's own loader, then the form: nothing below moves (AC-4). */
 .checkout__payment {
   display: grid;
-  place-items: center;
   min-height: 32rem;
-  padding: var(--space-6);
-  border: 1px dashed var(--color-border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  color: var(--color-text-muted);
-  text-align: center;
+  overflow: hidden;
+}
+
+.payment-panel__placeholder {
+  border-radius: 0;
+}
+
+.payment-panel__form {
+  align-self: start;
+}
+
+.checkout__payment .error-state {
+  align-content: center;
+  border: 0;
 }
 
 @media (min-width: 900px) {

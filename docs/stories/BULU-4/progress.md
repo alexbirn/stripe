@@ -50,6 +50,33 @@
   `payment_method_types`.
 - `cspell.json`: added the workspace path's user segment (it appears in every plan's Execution instructions).
 
+## 2026-12-07: /implement-spec G1 (T1–T5)
+
+- plinth-tech-lead → plinth-no-java, one serial handoff. Skills applied: 054 (TDD: T2/T3 failed first), 053, stripe-best-practices.
+- **Main session re-checked:**
+  - typecheck clean;
+  - `npm test` 84/84 (52 existing + 21 `checkout.ts` + 11 catalog);
+  - build OK;
+  - bundle `pk_test_` ×1, no `sk_`/`rk_` keys.
+- **Coder's local smoke** (built server):
+  - 200 `{clientSecret}` only;
+  - 400 `invalid_plan` (gold, weekly, `{}`);
+  - extras ignored: a retrieved session showed `bulu_standard_annual` ×1, $149.99, `embedded_page`, USD, adaptive pricing off, D-24 branding;
+  - 400 `invalid_json`;
+  - bad key → 503 `checkout_unavailable`;
+  - `X-Forwarded-Proto: https` → https `return_url`;
+  - `/api/plans` has no `price_`/`prod_` ids.
+  - Three open test-mode sessions were left (no charge).
+- **Deviations accepted:**
+  - the dedupe map drops settled requests (a later visit always gets a new session);
+  - `PaymentPanel` renders the panel `<section>` itself (focus on retry, `aria-busy`);
+  - `logSafeReason` exported from `catalog.ts`.
+- **Session `payment_method_types`:** `card, klarna, link, cashapp, amazon_pay`.
+  - PayPal is not offered (U2).
+  - Klarna and Amazon Pay are on in the Dashboard but weren't in D-7's list. The user decides.
+- **Known edge (outside ACs):** if js.stripe.com fails to load, the panel shows Stripe's empty container instead of our message.
+  With more time.
+
 ## Next
 
-User: commit the spec/plan docs (clean tree). Then `/implement-spec docs/stories/BULU-4/BULU-4.plan.md G1`.
+User: review locally (`npm run dev`), decide PayPal / Klarna / Amazon Pay in the Dashboard, commit G1, `fly deploy` (U2). Then G3 (T6) in the main session.

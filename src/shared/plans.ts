@@ -59,6 +59,11 @@ export interface PlansResponse {
   plans: Plan[];
 }
 
+/** `POST /api/checkout-sessions`: only the secret Embedded Checkout needs, nothing else (D-25). */
+export interface CheckoutSessionResponse {
+  clientSecret: string;
+}
+
 /** The body of every `/api` error response. */
 export interface ApiError {
   error: { code: string; message: string };

@@ -2,12 +2,13 @@ import { useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { isInterval, isPlanId } from '../../shared/plans';
 import { ErrorState } from '../components/ErrorState';
+import { PaymentPanel } from '../components/PaymentPanel';
 import { PlanCardSkeleton } from '../components/PlanCardSkeleton';
 import { PriceBlock } from '../components/PriceBlock';
 import { usePlans } from '../usePlans';
 
-// The order summary for the chosen plan (D-22). The check here is for display only: BULU-4 validates the
-// plan and interval again on the server before creating a Checkout Session.
+// The order summary for the chosen plan (D-22) beside Stripe Embedded Checkout. The check here keeps a bad link from
+// creating a session (AC-8); the server validates the plan and interval again before creating one (D-25).
 export function CheckoutPage() {
   const [params] = useSearchParams();
   const planId = params.get('plan');
@@ -61,10 +62,8 @@ export function CheckoutPage() {
             </section>
           )}
         </div>
-        {/* Reserved for Stripe Embedded Checkout (BULU-4), so adding it doesn't re-flow the page. */}
-        <section className="checkout__payment" aria-label="Payment">
-          <p>Secure payment by Stripe loads here.</p>
-        </section>
+        {/* Mounts at once, in parallel with /api/plans. A new choice is a new panel and a new session (AC-9). */}
+        <PaymentPanel key={`${planId}:${interval}`} planId={planId} interval={interval} />
       </div>
     </>
   );

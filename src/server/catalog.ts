@@ -1,4 +1,5 @@
 // GET /api/plans data: Stripe Prices (by lookup key) + their Products' copy, behind a TTL cache (D-16, D-18).
+// The same cache resolves the Price a Checkout Session bills (D-25); Price ids never leave the server.
 import Stripe from 'stripe';
 import {
   CURRENCY,
@@ -28,6 +29,7 @@ interface CatalogProduct {
 
 /** The Price fields the API reads, with the product expanded. A `Stripe.Price` satisfies this. */
 export interface CatalogPrice {
+  id: string;
   active: boolean;
   lookup_key: string | null;
   unit_amount: number | null;
@@ -52,14 +54,24 @@ export class CatalogUnavailableError extends Error {
   override name = 'CatalogUnavailableError';
 }
 
-/** Maps the six Prices to the API response. All six must be usable: a plan is never shown without a real price. */
-export function toPlansResponse(prices: readonly CatalogPrice[]): PlansResponse {
+/** The API response, plus each lookup key's Price id for checkout. Built from the same validated Prices. */
+export interface Catalog {
+  plans: PlansResponse;
+  priceIds: Record<string, string>;
+}
+
+/** Maps the six Prices to the catalog. All six must be usable: a plan is never shown, or sold, without a real price. */
+export function toCatalog(prices: readonly CatalogPrice[]): Catalog {
   const byKey = new Map(prices.map((price) => [price.lookup_key, price]));
   const missingKeys: string[] = [];
+  const priceIds: Record<string, string> = {};
   const usablePrice = (plan: PlanId, interval: Interval): UsablePrice | undefined => {
     const key = lookupKey(plan, interval);
     const price = byKey.get(key);
-    if (price && isUsable(price, plan, interval)) return price;
+    if (price && isUsable(price, plan, interval)) {
+      priceIds[key] = price.id;
+      return price;
+    }
     missingKeys.push(key);
     return undefined;
   };
@@ -70,7 +82,7 @@ export function toPlansResponse(prices: readonly CatalogPrice[]): PlansResponse 
     return monthly && annual ? [toPlan(id, monthly, annual)] : [];
   });
   if (missingKeys.length > 0) throw new CatalogIncompleteError(missingKeys);
-  return { plans };
+  return { plans: { plans }, priceIds };
 }
 
 // The product check stops a lookup key moved onto another Product (e.g. in the Dashboard) from pairing
@@ -127,32 +139,40 @@ export function createCatalog({
   retryAfterMs = THIRTY_SECONDS,
   now = Date.now,
 }: CatalogOptions) {
-  let cached: { plans: PlansResponse; fetchedAt: number } | undefined;
+  let cached: { catalog: Catalog; fetchedAt: number } | undefined;
   let retryAt = 0;
-  let inFlight: Promise<PlansResponse> | undefined;
+  let inFlight: Promise<Catalog> | undefined;
 
-  async function refresh(): Promise<PlansResponse> {
+  async function refresh(): Promise<Catalog> {
     try {
-      const plans = toPlansResponse(await fetchPrices());
-      cached = { plans, fetchedAt: now() };
-      return plans;
+      const catalog = toCatalog(await fetchPrices());
+      cached = { catalog, fetchedAt: now() };
+      return catalog;
     } catch (error) {
       const reason = logSafeReason(error);
       if (!cached) throw new CatalogUnavailableError(reason);
       retryAt = now() + retryAfterMs;
       console.warn(`Plans catalog refresh failed (${reason}); serving the cached catalog.`);
-      return cached.plans;
+      return cached.catalog;
     }
   }
 
+  function load(): Promise<Catalog> {
+    const time = now();
+    if (cached && (time - cached.fetchedAt < ttlMs || time < retryAt)) return Promise.resolve(cached.catalog);
+    inFlight ??= refresh().finally(() => {
+      inFlight = undefined;
+    });
+    return inFlight;
+  }
+
   return {
-    get(): Promise<PlansResponse> {
-      const time = now();
-      if (cached && (time - cached.fetchedAt < ttlMs || time < retryAt)) return Promise.resolve(cached.plans);
-      inFlight ??= refresh().finally(() => {
-        inFlight = undefined;
-      });
-      return inFlight;
+    async get(): Promise<PlansResponse> {
+      return (await load()).plans;
+    },
+    /** The id of the validated Price for a plan and interval. Only the server calls this. */
+    async priceId(plan: PlanId, interval: Interval): Promise<string> {
+      return (await load()).priceIds[lookupKey(plan, interval)];
     },
   };
 }
@@ -169,7 +189,7 @@ export async function fetchLivePrices(): Promise<readonly CatalogPrice[]> {
 }
 
 /** A log-safe reason. Stripe errors are reduced to their type and code so no request detail is logged. */
-function logSafeReason(error: unknown): string {
+export function logSafeReason(error: unknown): string {
   if (error instanceof Stripe.errors.StripeError) {
     return error.code ? `${error.type}: ${error.code}` : error.type;
   }

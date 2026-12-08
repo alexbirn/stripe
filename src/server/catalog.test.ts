@@ -4,7 +4,7 @@ import {
   CatalogIncompleteError,
   CatalogUnavailableError,
   createCatalog,
-  toPlansResponse,
+  toCatalog,
   type CatalogPrice,
 } from './catalog.js';
 
@@ -37,15 +37,15 @@ function price(plan: PlanId, interval: Interval): CatalogPrice {
 const allPrices = (): CatalogPrice[] =>
   PLAN_IDS.flatMap((plan) => INTERVALS.map((interval) => price(plan, interval)));
 
-describe('toPlansResponse', () => {
+describe('toCatalog', () => {
   it('returns the plans in display order whatever order Stripe lists them in', () => {
-    const { plans } = toPlansResponse(allPrices().reverse());
+    const { plans } = toCatalog(allPrices().reverse()).plans;
 
     expect(plans.map((plan) => plan.id)).toEqual(['basic', 'standard', 'premium']);
   });
 
   it('maps each plan to its copy and its prices in cents', () => {
-    const basic = toPlansResponse(allPrices()).plans[0];
+    const basic = toCatalog(allPrices()).plans.plans[0];
 
     expect(basic).toEqual({
       id: 'basic',
@@ -58,21 +58,31 @@ describe('toPlansResponse', () => {
   });
 
   it('flags only the standard plan as recommended', () => {
-    const { plans } = toPlansResponse(allPrices());
+    const { plans } = toCatalog(allPrices()).plans;
 
     expect(plans.filter((plan) => plan.recommended).map((plan) => plan.id)).toEqual(['standard']);
   });
 
   it('exposes no Stripe object ids', () => {
-    const json = JSON.stringify(toPlansResponse(allPrices()));
+    const json = JSON.stringify(toCatalog(allPrices()).plans);
 
     expect(json).not.toMatch(/price_|prod_|bulu_/);
+  });
+
+  it('maps each lookup key to its Price id, for checkout', () => {
+    const { priceIds } = toCatalog(allPrices());
+
+    expect(priceIds).toEqual(
+      Object.fromEntries(
+        PLAN_IDS.flatMap((plan) => INTERVALS.map((interval) => [lookupKey(plan, interval), `price_${plan}_${interval}`])),
+      ),
+    );
   });
 
   it('fails, naming the key, when a lookup key has no price', () => {
     const prices = allPrices().filter((p) => p.lookup_key !== 'bulu_premium_annual');
 
-    expect(() => toPlansResponse(prices)).toThrow(new CatalogIncompleteError(['bulu_premium_annual']));
+    expect(() => toCatalog(prices)).toThrow(new CatalogIncompleteError(['bulu_premium_annual']));
   });
 
   it('fails when a price bills on the wrong interval', () => {
@@ -80,7 +90,7 @@ describe('toPlansResponse', () => {
       p.lookup_key === 'bulu_basic_monthly' ? { ...p, recurring: { interval: 'year' } } : p,
     );
 
-    expect(() => toPlansResponse(prices)).toThrow(new CatalogIncompleteError(['bulu_basic_monthly']));
+    expect(() => toCatalog(prices)).toThrow(new CatalogIncompleteError(['bulu_basic_monthly']));
   });
 
   it("fails when a lookup key is moved onto another plan's product", () => {
@@ -89,7 +99,7 @@ describe('toPlansResponse', () => {
       p.lookup_key === 'bulu_basic_annual' ? { ...p, product: premiumProduct } : p,
     );
 
-    expect(() => toPlansResponse(prices)).toThrow(new CatalogIncompleteError(['bulu_basic_annual']));
+    expect(() => toCatalog(prices)).toThrow(new CatalogIncompleteError(['bulu_basic_annual']));
   });
 });
 
@@ -173,5 +183,47 @@ describe('createCatalog', () => {
     fetchPrices.mockRejectedValueOnce(new Error('Stripe is down'));
 
     await expect(catalog.get()).rejects.toThrow(CatalogUnavailableError);
+  });
+
+  it('serves plans without any Stripe ids', async () => {
+    const { catalog } = setup();
+
+    expect(JSON.stringify(await catalog.get())).not.toMatch(/price_|prod_/);
+  });
+
+  it.each(PLAN_IDS.flatMap((plan) => INTERVALS.map((interval) => [plan, interval] as const)))(
+    'resolves the Price id for %s %s',
+    async (plan, interval) => {
+      const { catalog } = setup();
+
+      await expect(catalog.priceId(plan, interval)).resolves.toBe(`price_${plan}_${interval}`);
+    },
+  );
+
+  it('shares one fetch between get() and priceId()', async () => {
+    const { catalog, fetchPrices } = setup();
+
+    await Promise.all([catalog.get(), catalog.priceId('standard', 'annual')]);
+    await catalog.priceId('basic', 'monthly');
+
+    expect(fetchPrices).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws from priceId() when the first fetch fails and nothing is cached', async () => {
+    const { catalog, fetchPrices } = setup();
+    fetchPrices.mockRejectedValueOnce(new Error('Stripe is down'));
+
+    await expect(catalog.priceId('standard', 'annual')).rejects.toThrow(CatalogUnavailableError);
+  });
+
+  it('resolves Price ids from the stale catalog when a refresh fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { catalog, fetchPrices, advance } = setup();
+    await catalog.get();
+    advance(TTL);
+    fetchPrices.mockRejectedValueOnce(new Error('Stripe is down'));
+
+    await expect(catalog.priceId('premium', 'monthly')).resolves.toBe('price_premium_monthly');
+    expect(fetchPrices).toHaveBeenCalledTimes(2);
   });
 });
