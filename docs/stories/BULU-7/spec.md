@@ -1,7 +1,7 @@
 # BULU-7: Polish pass + submission — Functional Specification
 
 Status: Approved (2026-12-08)
-Date: 2026-12-08 · Estimate: 45m · Roadmap: M3 (submission) · Decisions: D-3, D-8, D-10, D-15, D-26 (+ new D-32 below)
+Date: 2026-12-08 · Estimate: 45m · Roadmap: M3 (submission) · Decisions: D-3, D-8, D-10, D-15, D-26 (+ new D-32, D-33 below)
 
 ## Summary
 
@@ -68,7 +68,7 @@ the code.
 2. **Craft:**
    - the whole flow looks deliberate at 1280 and 375 px;
    - no dead ends, no console errors, no placeholder copy ("will be added here", "TODO").
-3. **Reviewer friction:** a reviewer needs no keys or setup to try it live. Running it locally takes four commands.
+3. **Reviewer friction:** a reviewer needs no keys or setup to try it live. Running it locally takes a `.env` file and three commands.
 4. **Safety:**
    - no secrets in the repo or the note;
    - the publishable key in `fly.toml` stays the only key (D-13);

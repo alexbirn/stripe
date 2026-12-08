@@ -17,7 +17,7 @@ The test payments in the whole-flow check run on a local production build (local
 ## Open questions
 
 - ~~A1~~ **Settled** (docs.stripe.com/testing, 2026-12-08): `4242…` succeeds, `4000 0000 0000 0002` declines, `4000 0025 0000 3155` asks for 3D Secure.
-- A4: whether renaming the sandbox changes the name the portal shows.
+- A4: the sandbox has been renamed by the user (F-1). The portal header and Checkout line are re-checked in V2.
 
 ## /story-plan (2026-12-08)
 
@@ -28,7 +28,51 @@ The test payments in the whole-flow check run on a local production build (local
   - **G3, private documents (me):** the note and the demo script.
   - **G4, live (user, then me):** deploy, sandbox rename, one live payment, a payment-method rehearsal, then my final check.
 
+## G1 · V1 whole-flow check (2026-12-08)
+
+**Live (bulu-demo.fly.dev, read-only):**
+- **Pages:** `/` (monthly and annual: `home-live.jpg`, `home-annual-live.jpg`), `/checkout` for three plans (`checkout-live.jpg`, which also shows F-1 and F-4), `/return` with a paid session and with `abc`, a bad-plan `/checkout`, and an unknown path.
+- **Results:** no console errors on any page. At 375 px, all seven pages have no horizontal overflow (`scrollWidth` 360 inside a 375 frame with a scrollbar).
+- **Health:** `/api/health` is ok.
+
+**Local production build (localhost:4455, same test account):**
+- Premium monthly with `4000 0000 0000 0002` → Stripe's inline "Your credit card was declined" (`decline-local.jpg`).
+- Retried in the same form with 4242 → `/return` "You're subscribed · Bulu Premium · $19.99 billed monthly · Next payment January 8, 2027".
+- Manage subscription → portal → the browser's back button → the button is ready again (the `pageshow` reset works).
+- No console errors.
+
+**Findings:**
+
+| # | Finding | Proposal |
+|---|---|---|
+| F-1 | Checkout's authorization line ("you authorize **Bulu sandbox** to charge you") and the portal both show the sandbox name | **No code.** U2: rename the sandbox |
+| F-2 | `/checkout` with a bad plan ("That plan isn't available") and the 404 page use the bare message layout, while every `/return` outcome uses the card | **Fix now:** give both the same card as `/return` (markup and CSS only) |
+| F-3 | Mobile `/checkout`: our order summary, with its full feature list, stacks above Stripe's own summary ("Subscribe to Bulu Basic $89.99 per year"). The plan is shown twice, and the payment form starts about 600 px down | **Fix now:** below the two-column breakpoint, hide the feature list in our summary and keep the name, price, savings line and Change plan |
+| F-4 | Desktop `/checkout` shows our summary beside Stripe's header summary | **No change:** Stripe's header is part of Embedded Checkout. Our card adds the features and Change plan. Mention it in the demo script |
+
+**User's decisions (2026-12-08):**
+1. F-1: done by the user (sandbox renamed).
+2. F-2: fix.
+3. F-3: fix.
+4. F-4: no change.
+
+F-2 and F-3 go into G2 · T1.
+
+## G1 · CR code review (2026-12-08)
+
+- `/code-review` covered the branch diff, which is docs only, so it found no code bugs.
+- **User's decision:** skip a whole-app review. BULU-2 to BULU-6 were each reviewed story by story.
+
+| # | Finding | Decision |
+|---|---|---|
+| R-1 | A4 was still listed as open after the sandbox rename | **Fixed:** marked as renamed, to be re-checked in V2 |
+| R-2 | AC-1's payment flow wasn't run at 375 px | **Logged as covered.** At 375 px, the success card and the Manage subscription button were checked in BULU-6 (`cancels-375.png`); today all 7 live pages render with no overflow. The card form is Stripe's own UI. No new run |
+| R-3 | The spec header left out D-33 | **Fixed** |
+| R-4 | Commit `d20036e` isn't in `BULU-7: …` form | **Left as is.** No history rewrite; `BULU-7: …` from now on |
+| R-5 | Three screenshots weren't referenced | **Fixed:** each is cited in V1 |
+| R-6 | "Four commands" was miscounted | **Fixed:** "a `.env` file and three commands" |
+
 ## Next
 
-1. Commit the spec, plan, ticket, progress and `docs/decisions.md`.
-2. G1: V1 (my whole-flow check) and `/code-review` (run by the user).
+1. Commit the G1 notes and screenshots (`BULU-7: Record whole-flow check and review triage`), so the tree is clean.
+2. `/implement-spec docs/stories/BULU-7/BULU-7.plan.md G2`: T1 (F-2, F-3), T2 README, T3 `.gitignore`, T4 architecture.
