@@ -232,3 +232,31 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
 - **Response:** the fixed summary only, with `Cache-Control: no-store`.
 - Whoever holds the `session_id` URL can see the plan and email. This is accepted with D-11 for a test-mode demo; in production it sits behind sign-in.
 - **Why:** the smallest surface that serves the page; a malformed id costs no Stripe call.
+
+## D-29 · 2026-12-07 · Accepted: The seed configures the Customer Portal
+
+- **Decision:** `npm run seed` creates or updates one billing-portal configuration, tagged with metadata `app: bulu`. It allows:
+  - switching between the six Bulu prices;
+  - updating the card and viewing invoice history;
+  - cancelling at period end, with a reason prompt.
+- **How:** the server finds that configuration by its metadata (cached) and passes its id to every portal session.
+- **Why:** it's versioned and reproducible on a reviewer's own keys, like D-24.
+- **Rejected:** configuring the portal only in the Dashboard (manual, per account).
+- **Manual step:** the portal's colors and logo come from Dashboard → Branding. Stripe offers no API for them.
+
+## D-30 · 2026-12-07 · Accepted: Upgrades are charged now, downgrades wait for period end
+
+- **Decision:** the portal configuration uses `proration_behavior: 'always_invoice'`, and `schedule_at_period_end` on `decreasing_item_amount`
+  and `shortening_interval`.
+- **Why:** a switch produces a visible, correct invoice immediately (a demo point), and nobody is refunded mid-term.
+
+## D-31 · 2026-12-07 · Accepted: The success page shows the subscription as it is now
+
+- **Decision:** `/return` keeps checkout's answer for *whether* the payment went through (D-27). For a complete session:
+  - Plan, Billing and Next payment come from the live subscription's current price and period;
+  - Billing shows the recurring price, not `amount_total`;
+  - "Cancels on <date>" replaces Next payment when `cancel_at_period_end` is set;
+  - an ended subscription says so.
+- **The portal returns there.**
+- **Why:** after a change in the portal, a page showing the checkout-time plan would be wrong. This also resolves BULU-5 review note 5
+  (Billing showed the first payment rather than the recurring price).
