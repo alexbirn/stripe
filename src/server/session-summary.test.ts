@@ -41,6 +41,19 @@ function withPrice(overrides: Record<string, unknown>) {
   return { line_items: { data: [{ price: standardAnnual(overrides) }] } };
 }
 
+// The expanded subscription as it is now. Its item's price carries the Product as an id: one level deeper is beyond expand.
+function subscription(overrides: Record<string, unknown> = {}, price: Record<string, unknown> = {}) {
+  return {
+    status: 'active',
+    cancel_at: null,
+    cancel_at_period_end: false,
+    items: {
+      data: [{ current_period_end: 1828224000, price: standardAnnual({ product: 'bulu_standard', unit_amount: 14999, currency: 'usd', ...price }) }],
+    },
+    ...overrides,
+  };
+}
+
 // A retrieved, expanded Standard annual session paid with 4242 (shapes as seen in the BULU-5 plan's read-only check).
 function session(overrides: Record<string, unknown> = {}): Stripe.Checkout.Session {
   return {
@@ -53,7 +66,7 @@ function session(overrides: Record<string, unknown> = {}): Stripe.Checkout.Sessi
     line_items: {
       data: [{ price: standardAnnual() }],
     },
-    subscription: { items: { data: [{ current_period_end: 1828224000 }] } },
+    subscription: subscription(),
     invoice: { hosted_invoice_url: 'https://invoice.stripe.com/i/acct_x/test_y' },
     ...overrides,
   } as unknown as Stripe.Checkout.Session;
@@ -70,6 +83,8 @@ describe('toSessionSummary', () => {
       email: 'jenny@example.com',
       nextBillingDate: '2027-12-08T00:00:00.000Z',
       receiptUrl: 'https://invoice.stripe.com/i/acct_x/test_y',
+      subscription: 'active',
+      cancelDate: null,
     });
   });
 
@@ -125,11 +140,25 @@ describe('toSessionSummary', () => {
     });
 
     it('reads a complete session plan from its Product and interval', () => {
-      expect(toSessionSummary(session(repriced))).toMatchObject({ state: 'complete', planId: 'standard', interval: 'monthly' });
+      expect(toSessionSummary(session({ ...repriced, subscription: 'sub_123' }))).toMatchObject({
+        state: 'complete',
+        planId: 'standard',
+        interval: 'monthly',
+      });
+    });
+
+    it("reads the subscription's current plan from its Product and interval", () => {
+      const current = subscription({}, { lookup_key: null, recurring: { interval: 'month' }, unit_amount: 1499 });
+
+      expect(toSessionSummary(session({ subscription: current }))).toMatchObject({
+        planId: 'standard',
+        interval: 'monthly',
+        amount: { amount: 1499, currency: 'usd' },
+      });
     });
 
     it('reads the plan from an unexpanded Product id too', () => {
-      const unexpanded = withPrice({ lookup_key: null, product: 'bulu_premium' });
+      const unexpanded = { ...withPrice({ lookup_key: null, product: 'bulu_premium' }), subscription: 'sub_123' };
 
       expect(toSessionSummary(session(unexpanded))).toMatchObject({ planId: 'premium', interval: 'annual', planName: null });
     });
@@ -148,7 +177,7 @@ describe('toSessionSummary', () => {
   });
 
   it('never hides a paid session whose plan it cannot read', () => {
-    const unknown = withPrice({ lookup_key: null, product: 'prod_x', recurring: null });
+    const unknown = { ...withPrice({ lookup_key: null, product: 'prod_x', recurring: null }), subscription: 'sub_123' };
 
     expect(toSessionSummary(session(unknown))).toMatchObject({
       state: 'complete',
@@ -171,6 +200,80 @@ describe('toSessionSummary', () => {
     ['another currency', { currency: 'eur' }],
   ])('throws for a paid session with %s', (_case, overrides) => {
     expect(() => toSessionSummary(session(overrides))).toThrow();
+  });
+
+  // After a change in the Customer Portal, the page shows the subscription as it is now (D-31, BULU-6 AC-6).
+  describe('the subscription as it is now', () => {
+    it('shows a switched plan with its recurring price and catalog name', () => {
+      const switched = subscription({}, { lookup_key: 'bulu_premium_annual', product: 'bulu_premium', unit_amount: 19999 });
+
+      expect(toSessionSummary(session({ subscription: switched }), { premium: 'Bulu Premium' })).toMatchObject({
+        state: 'complete',
+        planId: 'premium',
+        planName: 'Bulu Premium',
+        interval: 'annual',
+        amount: { amount: 19999, currency: 'usd' },
+        nextBillingDate: '2027-12-08T00:00:00.000Z',
+        subscription: 'active',
+      });
+    });
+
+    it("never labels a switched plan with the checkout's Product name", () => {
+      const switched = subscription({}, { lookup_key: 'bulu_basic_monthly', product: 'bulu_basic', unit_amount: 899 });
+
+      expect(toSessionSummary(session({ subscription: switched }))).toMatchObject({ planId: 'basic', planName: null });
+    });
+
+    it('bills the recurring price, not the first payment', () => {
+      expect(toSessionSummary(session({ amount_total: 0 }))).toMatchObject({ amount: { amount: 14999, currency: 'usd' } });
+    });
+
+    it('shows a cancellation date from cancel_at instead of a next payment', () => {
+      const canceling = subscription({ cancel_at: 1820000000 });
+
+      expect(toSessionSummary(session({ subscription: canceling }))).toMatchObject({
+        subscription: 'canceling',
+        cancelDate: '2027-09-03T19:33:20.000Z',
+        nextBillingDate: null,
+      });
+    });
+
+    it('cancels at the period end when cancel_at_period_end is set', () => {
+      const canceling = subscription({ cancel_at_period_end: true });
+
+      expect(toSessionSummary(session({ subscription: canceling }))).toMatchObject({
+        subscription: 'canceling',
+        cancelDate: '2027-12-08T00:00:00.000Z',
+        nextBillingDate: null,
+      });
+    });
+
+    it.each(['canceled', 'incomplete_expired'])('says a %s subscription has ended', (status) => {
+      expect(toSessionSummary(session({ subscription: subscription({ status }) }))).toMatchObject({
+        state: 'complete',
+        subscription: 'ended',
+        nextBillingDate: null,
+      });
+    });
+
+    it("falls back to the checkout's plan and amount when the subscription is not expanded", () => {
+      expect(toSessionSummary(session({ subscription: 'sub_123' }))).toMatchObject({
+        planId: 'standard',
+        planName: 'Bulu Standard',
+        interval: 'annual',
+        amount: { amount: 14999, currency: 'usd' },
+        nextBillingDate: null,
+        subscription: 'active',
+        cancelDate: null,
+      });
+    });
+
+    it('decides success by the session alone (D-27)', () => {
+      const ended = subscription({ status: 'canceled' });
+
+      expect(toSessionSummary(session({ payment_status: 'unpaid' })).state).toBe('processing');
+      expect(toSessionSummary(session({ subscription: ended })).state).toBe('complete');
+    });
   });
 
   it('summarizes an expired session (AC-4)', () => {

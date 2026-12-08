@@ -54,6 +54,7 @@ sequenceDiagram
   UI->>SV: POST /api/portal-sessions {sessionId}
   SV->>ST: billing_portal.sessions.create(customer from session)
   SV-->>UI: portal url → redirect
+  ST-->>UI: portal (Bulu configuration, D-29) returns to /return?session_id=cs_…, which shows the subscription as it is now (D-31)
 ```
 
 ## Client (`src/client`)
@@ -109,6 +110,8 @@ turning on a method needs no deploy.
   server's catalog. A Price ID, amount or quantity in the body is ignored (D-25).
 - The success page shows server-retrieved state, never query-string claims.
 - Portal access via `session_id` is an accepted demo trade-off (D-11).
+- `POST /api/portal-sessions` reads only `sessionId`: the customer comes from a complete, paid session, the configuration from the seed's
+  `app: bulu` tag, and the return URL from `APP_ORIGIN` (D-11, D-29). The portal URL is never logged.
 
 ## Deployment (fly.io)
 

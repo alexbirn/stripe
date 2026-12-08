@@ -2,9 +2,17 @@ import express, { type ErrorRequestHandler, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Stripe from 'stripe';
-import type { ApiError, CheckoutSessionResponse, SessionSummary } from '../shared/plans.js';
+import type { ApiError, CheckoutSessionResponse, PlanId, PortalSessionResponse, SessionSummary } from '../shared/plans.js';
 import { createCatalog, fetchLivePrices, logSafeReason } from './catalog.js';
 import { checkoutSessionParams, parseCheckoutRequest, publicOrigin } from './checkout.js';
+import {
+  PortalNotConfiguredError,
+  createPortalConfigurationFinder,
+  fetchPortalConfigurations,
+  parsePortalRequest,
+  portalEligibility,
+  portalReturnUrl,
+} from './portal.js';
 import { SUMMARY_EXPAND, isSessionId, toSessionSummary } from './session-summary.js';
 import { getStripe } from './stripe.js';
 
@@ -13,9 +21,23 @@ import { getStripe } from './stripe.js';
 const app = express();
 const port = Number(process.env.PORT ?? 4242);
 const catalog = createCatalog({ fetchPrices: fetchLivePrices });
+const findPortalConfiguration = createPortalConfigurationFinder(fetchPortalConfigurations);
 
 function sendError(res: Response, status: number, code: string, message: string) {
   res.status(status).json({ error: { code, message } } satisfies ApiError);
+}
+
+/** Plan names from the cached catalog, to name a plan switched in the portal (D-31). Best effort: none if it can't load. */
+async function planNames(): Promise<Partial<Record<PlanId, string>>> {
+  try {
+    return Object.fromEntries((await catalog.get()).plans.map((plan) => [plan.id, plan.name]));
+  } catch {
+    return {};
+  }
+}
+
+function isResourceMissing(error: unknown): boolean {
+  return error instanceof Stripe.errors.StripeError && error.code === 'resource_missing';
 }
 
 // fly.io's proxy terminates TLS: trust its X-Forwarded-Proto so the request-derived origin (used when APP_ORIGIN is
@@ -64,15 +86,58 @@ app.get('/api/checkout-sessions/:id', async (req, res) => {
     return;
   }
   try {
-    const session = await getStripe().checkout.sessions.retrieve(id, { expand: SUMMARY_EXPAND });
-    res.json(toSessionSummary(session) satisfies SessionSummary);
+    const [session, names] = await Promise.all([
+      getStripe().checkout.sessions.retrieve(id, { expand: SUMMARY_EXPAND }),
+      planNames(),
+    ]);
+    res.json(toSessionSummary(session, names) satisfies SessionSummary);
   } catch (error) {
-    if (error instanceof Stripe.errors.StripeError && error.code === 'resource_missing') {
+    if (isResourceMissing(error)) {
       sendError(res, 404, 'session_not_found', 'No checkout session has that id.');
       return;
     }
     console.error(`GET /api/checkout-sessions/:id: ${logSafeReason(error)}`);
     sendError(res, 503, 'confirmation_unavailable', 'We could not confirm the subscription right now. Please try again shortly.');
+  }
+});
+
+// Opens Stripe's Customer Portal for the customer on a complete checkout (D-11). The body names only the session: the
+// customer, configuration (D-29) and return URL are the server's. The portal URL is never logged.
+app.post('/api/portal-sessions', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const sessionId = parsePortalRequest(req.body);
+  if (!sessionId) {
+    sendError(res, 400, 'invalid_session', 'That is not a checkout session id.');
+    return;
+  }
+  try {
+    // Only the retrieve's resource_missing means an unknown session; the same code later would be a portal problem.
+    const session = await getStripe()
+      .checkout.sessions.retrieve(sessionId)
+      .catch((error: unknown) => {
+        if (isResourceMissing(error)) return null;
+        throw error;
+      });
+    if (!session) {
+      sendError(res, 404, 'session_not_found', 'No checkout session has that id.');
+      return;
+    }
+    const eligibility = portalEligibility(session);
+    if ('error' in eligibility) {
+      sendError(res, 409, 'not_subscribed', 'That checkout has no subscription to manage.');
+      return;
+    }
+    const origin = publicOrigin(process.env.APP_ORIGIN, `${req.protocol}://${req.get('host')}`);
+    const portal = await getStripe().billingPortal.sessions.create({
+      customer: eligibility.customer,
+      configuration: await findPortalConfiguration(),
+      return_url: portalReturnUrl(origin, sessionId),
+    });
+    res.json({ url: portal.url } satisfies PortalSessionResponse);
+  } catch (error) {
+    const hint = error instanceof PortalNotConfiguredError ? ' Run `npm run seed` to create the Bulu portal configuration.' : '';
+    console.error(`POST /api/portal-sessions: ${logSafeReason(error)}.${hint}`);
+    sendError(res, 503, 'portal_unavailable', 'Subscription management is temporarily unavailable. Please try again shortly.');
   }
 });
 

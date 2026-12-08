@@ -413,6 +413,12 @@ li {
   background: var(--color-accent-hover);
 }
 
+/* Only while busy (e.g. opening the portal): visibly waiting, not broken. */
+.button:disabled {
+  opacity: 0.75;
+  cursor: progress;
+}
+
 .text-link {
   color: var(--color-accent);
   font-weight: var(--weight-medium);
@@ -657,7 +663,7 @@ li {
   overflow-wrap: anywhere;
 }
 
-/* Wraps, so a second button (BULU-6) fits beside or under the first. */
+/* Wraps, so Manage subscription and the links fit beside or under each other. */
 .confirmation__actions {
   display: flex;
   flex-wrap: wrap;
@@ -665,6 +671,12 @@ li {
   justify-content: center;
   gap: var(--space-3) var(--space-5);
   margin-top: var(--space-2);
+}
+
+/* Under the action row; amber like the focus ring, since the palette has no red and coral is the brand. */
+.confirmation__error {
+  color: var(--color-focus);
+  font-weight: var(--weight-medium);
 }
 
 .confirmation__check--skeleton {

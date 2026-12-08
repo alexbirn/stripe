@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { SessionSummary } from '../../shared/plans';
-import { ApiResponseError, fetchSessionSummary } from '../api';
+import { ApiResponseError, createPortalSession, fetchSessionSummary } from '../api';
 import { formatDate, formatMoney } from '../pricing';
 
 type View = { state: 'loading' } | { state: 'notFound' } | { state: 'unavailable' } | { state: 'summary'; summary: SessionSummary };
@@ -64,15 +64,29 @@ function SessionView({ sessionId }: { sessionId: string | null }) {
           </button>
         </Message>
       )}
-      {current.state === 'summary' && <Summary summary={current.summary} onCheckAgain={retry} />}
+      {current.state === 'summary' && sessionId && <Summary sessionId={sessionId} summary={current.summary} onCheckAgain={retry} />}
     </div>
   );
 }
 
-function Summary({ summary, onCheckAgain }: { summary: SessionSummary; onCheckAgain: () => void }) {
+interface SummaryProps {
+  sessionId: string;
+  summary: SessionSummary;
+  onCheckAgain: () => void;
+}
+
+function Summary({ sessionId, summary, onCheckAgain }: SummaryProps) {
   switch (summary.state) {
     case 'complete':
-      return <Subscribed summary={summary} />;
+      // Ended after a cancellation in the portal (D-31): the payment did go through, but there's nothing left to manage.
+      if (summary.subscription === 'ended') {
+        return (
+          <Message title="Subscription ended" heading="Your subscription has ended" lead="Pick a plan to subscribe again.">
+            <SeePlans />
+          </Message>
+        );
+      }
+      return <Subscribed sessionId={sessionId} summary={summary} />;
     case 'processing':
       return (
         <Message
@@ -106,8 +120,10 @@ function Summary({ summary, onCheckAgain }: { summary: SessionSummary; onCheckAg
   }
 }
 
-function Subscribed({ summary }: { summary: Extract<SessionSummary, { state: 'complete' }> }) {
-  const { planName, interval, amount, email, nextBillingDate, receiptUrl } = summary;
+// The plan, price and dates are the subscription as it is now, so a change in the portal shows on return (D-31).
+function Subscribed({ sessionId, summary }: { sessionId: string; summary: Extract<SessionSummary, { state: 'complete' }> }) {
+  const { planName, interval, amount, email, nextBillingDate, receiptUrl, cancelDate } = summary;
+  const portal = usePortal(sessionId);
   return (
     <section className="confirmation" aria-labelledby="confirmation-title">
       <title>Bulu · You're subscribed</title>
@@ -142,9 +158,17 @@ function Subscribed({ summary }: { summary: Extract<SessionSummary, { state: 'co
             <dd>{formatDate(nextBillingDate)}</dd>
           </div>
         )}
+        {cancelDate && summary.subscription === 'canceling' && (
+          <div>
+            <dt>Cancels on</dt>
+            <dd>{formatDate(cancelDate)}</dd>
+          </div>
+        )}
       </dl>
-      {/* BULU-6 adds "Manage subscription" to this row. */}
       <div className="confirmation__actions">
+        <button type="button" className="button" onClick={portal.open} disabled={portal.busy} aria-busy={portal.busy}>
+          {portal.busy ? 'Opening…' : 'Manage subscription'}
+        </button>
         <BackToBulu />
         {receiptUrl && (
           <a className="text-link" href={receiptUrl} target="_blank" rel="noopener">
@@ -152,8 +176,42 @@ function Subscribed({ summary }: { summary: Extract<SessionSummary, { state: 'co
           </a>
         )}
       </div>
+      {portal.failed && (
+        <p role="alert" className="confirmation__error">
+          We couldn't open subscription management. Try again.
+        </p>
+      )}
     </section>
   );
+}
+
+/** Opens Stripe's Customer Portal for this checkout (D-11): busy while the server asks Stripe, an inline error on failure (AC-8). */
+function usePortal(sessionId: string) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  // Coming back from the portal with the browser's back button can restore this page from the back/forward cache,
+  // still busy: reset it so the button works again.
+  useEffect(() => {
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) setBusy(false);
+    }
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+
+  async function open() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      window.location.assign(await createPortalSession(sessionId));
+    } catch {
+      setBusy(false);
+      setFailed(true);
+    }
+  }
+
+  return { busy, failed, open };
 }
 
 /** The success card's outline while Stripe is asked, so nothing jumps and no other state flashes first (AC-8). */
@@ -205,7 +263,7 @@ function Message({ title, heading, lead, children }: MessageProps) {
 
 function BackToBulu() {
   return (
-    <Link className="button" to="/">
+    <Link className="text-link" to="/">
       Back to Bulu
     </Link>
   );

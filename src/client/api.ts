@@ -1,4 +1,11 @@
-import type { CheckoutSessionResponse, Interval, PlanId, PlansResponse, SessionSummary } from '../shared/plans';
+import type {
+  CheckoutSessionResponse,
+  Interval,
+  PlanId,
+  PlansResponse,
+  PortalSessionResponse,
+  SessionSummary,
+} from '../shared/plans';
 
 /** A non-2xx `/api` response. The status tells "no such thing" (4xx) from "try again" (5xx). */
 export class ApiResponseError extends Error {
@@ -34,4 +41,15 @@ export async function fetchSessionSummary(sessionId: string): Promise<SessionSum
   const res = await fetch(`/api/checkout-sessions/${encodeURIComponent(sessionId)}`);
   if (!res.ok) throw new ApiResponseError(res.status, `GET /api/checkout-sessions/:id failed with ${res.status}`);
   return (await res.json()) as SessionSummary;
+}
+
+/** `POST /api/portal-sessions`: the Customer Portal URL for this checkout's customer (D-11). Sends only the session id. */
+export async function createPortalSession(sessionId: string): Promise<string> {
+  const res = await fetch('/api/portal-sessions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId }),
+  });
+  if (!res.ok) throw new ApiResponseError(res.status, `POST /api/portal-sessions failed with ${res.status}`);
+  return ((await res.json()) as PortalSessionResponse).url;
 }

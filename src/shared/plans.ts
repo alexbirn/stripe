@@ -81,9 +81,15 @@ export interface CheckoutSessionResponse {
   clientSecret: string;
 }
 
+/** `POST /api/portal-sessions`: only the Customer Portal URL to redirect to (D-11). */
+export interface PortalSessionResponse {
+  url: string;
+}
+
 /**
  * `GET /api/checkout-sessions/:id`: what the return page shows, read from Stripe on every request (D-27).
  * Only `complete` means the payment went through. Its optional details are null rather than hiding a real success.
+ * A complete session's plan, amount and dates are the subscription as it is now, after any portal change (D-31).
  */
 export type SessionSummary =
   | {
@@ -93,8 +99,12 @@ export type SessionSummary =
       interval: Interval | null;
       amount: Money;
       email: string | null;
+      /** Null when the subscription is canceling or has ended. */
       nextBillingDate: string | null;
       receiptUrl: string | null;
+      subscription: 'active' | 'canceling' | 'ended';
+      /** When a canceling subscription ends, else null. */
+      cancelDate: string | null;
     }
   | { state: 'processing'; planName: string | null }
   | { state: 'open'; planId: PlanId; interval: Interval }

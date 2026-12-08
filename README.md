@@ -11,17 +11,18 @@ plan, choose monthly or annual billing, subscribe, and see a confirmed success p
 
 ```bash
 # .env (gitignored) needs two Stripe TEST-mode keys from https://dashboard.stripe.com/test/apikeys:
-#   STRIPE_SECRET_KEY=sk_test_...            server and seed only (or an rk_test_ key with Products/Prices write)
+#   STRIPE_SECRET_KEY=sk_test_...            server and seed only (or an rk_test_ key with Products, Prices and Customer portal write)
 #   VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...  inlined into the client at build time
 # Optional:
 #   APP_ORIGIN=https://...                   public origin used for Checkout's return_url; defaults to the request's origin (dev)
 npm install
-npm run seed             # create or reconcile the 3 plans and 6 prices in your Stripe test account
+npm run seed             # create or reconcile the 3 plans, 6 prices and the Customer Portal configuration
 npm run dev              # web http://localhost:5173 · api http://localhost:4242
 ```
 
 `npm run seed` is safe to re-run: it reports each Product and Price as created, updated, replaced or unchanged,
-and refuses to run with a live key. `npm test` runs the unit tests; `npm run typecheck` checks client, server and scripts.
+then the one Bulu portal configuration as created, updated or unchanged, and refuses to run with a live key. The portal's
+colors and logo come from the Dashboard (Settings → Business → Branding). `npm test` runs the unit tests; `npm run typecheck` checks client, server and scripts.
 
 `npm run build && npm start` runs the production build: Express serves the API and the built client.
 

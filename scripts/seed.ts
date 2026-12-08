@@ -1,10 +1,11 @@
-// npm run seed: create or reconcile Bulu's 3 Products and 6 Prices in a Stripe TEST account.
-// Safe to re-run: objects that already match the catalog are left untouched (AC-2).
+// npm run seed: create or reconcile Bulu's 3 Products and 6 Prices, then its Customer Portal configuration (D-29),
+// in a Stripe TEST account. Safe to re-run: objects that already match are left untouched (AC-2).
 import Stripe from 'stripe';
 import { CURRENCY, LOOKUP_KEYS, PLAN_IDS, productId } from '../src/shared/plans.js';
 import { createStripeClient } from '../src/server/stripe.js';
 import { CATALOG } from './catalog.js';
 import { isTestModeKey } from './seed/guard.js';
+import { desiredPortalConfiguration, portalAction } from './seed/portal.js';
 import { reconcile, type Action, type DesiredPrice, type DesiredProduct } from './seed/reconcile.js';
 
 const apiKey = process.env.STRIPE_SECRET_KEY;
@@ -65,6 +66,36 @@ async function apply(action: Action): Promise<[string, string, string]> {
   }
 }
 
+/** Creates or updates the one Bulu portal configuration and deactivates any extras. Returns its result row. */
+async function applyPortal(): Promise<[string, string, string]> {
+  // Listed again: a replacePrice above may have moved a lookup key to a new Price.
+  const [{ data: prices }, { data: configurations }] = await Promise.all([
+    stripe.prices.list({ lookup_keys: [...LOOKUP_KEYS], active: true, limit: 10 }),
+    stripe.billingPortal.configurations.list({ active: true, limit: 100 }),
+  ]);
+  const priceIds = Object.fromEntries(prices.map((price) => [price.lookup_key, price.id]));
+  const desired = desiredPortalConfiguration(priceIds);
+  const action = portalAction(
+    configurations.filter((configuration) => configuration.metadata?.app === 'bulu'),
+    desired,
+  );
+  for (const id of action.deactivate) {
+    await stripe.billingPortal.configurations.update(id, { active: false });
+  }
+  const deactivated = action.deactivate.length > 0 ? `; deactivated ${action.deactivate.join(', ')}` : '';
+  switch (action.kind) {
+    case 'create': {
+      const { id } = await stripe.billingPortal.configurations.create(desired);
+      return ['portal configuration', 'created', `${id}${deactivated}`];
+    }
+    case 'update':
+      await stripe.billingPortal.configurations.update(action.id, desired);
+      return ['portal configuration', 'updated', `${action.id} (${action.changed.join(', ')})${deactivated}`];
+    case 'unchanged':
+      return ['portal configuration', 'unchanged', `${action.id}${deactivated}`];
+  }
+}
+
 function formatPrice({ amount, interval }: DesiredPrice): string {
   return `${(amount / 100).toFixed(2)} ${CURRENCY.toUpperCase()} / ${interval}`;
 }
@@ -85,6 +116,8 @@ try {
   for (const action of reconcile(CATALOG, existingProducts, prices)) {
     printRow(await apply(action));
   }
+  // After the Prices, so the portal offers the current ones.
+  printRow(await applyPortal());
 } catch (error) {
   console.error(`Seed failed: ${error instanceof Error ? error.message : error}`);
   process.exitCode = 1;

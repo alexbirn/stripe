@@ -43,7 +43,20 @@
   - **G2, user (manual):** `npm run seed` twice, Dashboard Branding, `fly deploy`.
   - **G3:** live verification in Claude in Chrome.
 
+## G1: implemented (2026-12-07)
+
+- Implemented via plinth-tech-lead → plinth-no-java, T1–T8, tests first for T2, T4 and T6.
+- **Checks re-run by the main session:** typecheck ✔, 196/196 tests ✔ (154 before, 42 new), build ✔. The files match the plan's checklist. No commit was made and no Stripe calls.
+- **curl** on the built server with no key: `{}` → 400 `invalid_session` with `no-store`; malformed JSON → 400; `cs_test_x` → 503. The 404 and 409 cases are checked live in G3.
+- **Minor deviations, accepted:**
+  - a `.button:disabled` style for the busy state;
+  - the inline error is amber (`--color-focus`), pending a visual check in G3;
+  - the configuration lookup is a testable factory (`createPortalConfigurationFinder`);
+  - the README notes that the portal's colors come from Dashboard Branding.
+- **Risk noted:** the portal configuration id is cached for the life of the process. If the configuration is deactivated by hand, the route answers 503 until a restart. The seed keeps the oldest configuration, so the id is stable.
+
 ## Next
 
-1. Commit the spec, plan, ticket, progress and `docs/decisions.md`, so the tree is clean.
-2. `/implement-spec docs/stories/BULU-6/BULU-6.plan.md G1`.
+1. Commit G1.
+2. G2 (user): `npm run seed` twice (expect `created`, then `unchanged`), Dashboard Branding (U2), `fly deploy`.
+3. G3: live check.
