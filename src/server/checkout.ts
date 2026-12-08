@@ -17,6 +17,11 @@ export function parseCheckoutRequest(body: unknown): { planId: PlanId; interval:
   return isPlanId(planId) && isInterval(interval) ? { planId, interval } : null;
 }
 
+/** The origin for return_url: APP_ORIGIN when set, else the request's own (dev only: its Host header is client-controlled). */
+export function publicOrigin(appOrigin: string | undefined, requestOrigin: string): string {
+  return appOrigin?.trim().replace(/\/+$/, '') || requestOrigin;
+}
+
 /** One unit of the catalog Price, embedded. Payment methods come from the Dashboard (D-7) and Checkout creates the Customer. */
 export function checkoutSessionParams({ priceId, origin }: { priceId: string; origin: string }): Stripe.Checkout.SessionCreateParams {
   return {

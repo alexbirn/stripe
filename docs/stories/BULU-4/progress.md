@@ -102,6 +102,17 @@
   1. Stripe's form repeats the plan name and price above the wallets (its own summary), so the price shows twice side by side at 1280.
   2. "Bank — $5 back" is Link's bank payment, which D-7/D-26 didn't name. Check whether it settles instantly (D-7 left delayed methods off).
 
+## 2026-12-07: /code-review (e90ad1a..HEAD)
+
+- The user kept Link's "Bank" (Instant Bank Payments): instant confirmation per Stripe's Link panel, so it fits D-7 (recorded in D-26).
+- **Findings and the user's answers:**
+  1. Stripe.js failing to load left a blank panel (important) → **fix**.
+  2. `return_url` built from the `Host` header → **fix**: `APP_ORIGIN` in production (D-25 amended).
+  3. Other body-parser 4xx errors (413/415) returned 500 → **fix**: pass them through as `invalid_request`.
+  4. Try again does nothing when there's no publishable key → **fix**: no retry button in that case.
+  5. No rate limit → **no** (already out of scope; with more time).
+- Fixes delegated to plinth-no-java.
+
 ## Next
 
 User: decide the two polish notes. Then `/code-review`, `/story-check BULU-4`, `/story-pr BULU-4`, and BULU-5 straight after.

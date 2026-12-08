@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INTERVALS, PLAN_IDS } from '../shared/plans.js';
-import { CHECKOUT_BRANDING, checkoutSessionParams, parseCheckoutRequest } from './checkout.js';
+import { CHECKOUT_BRANDING, checkoutSessionParams, parseCheckoutRequest, publicOrigin } from './checkout.js';
 
 describe('parseCheckoutRequest', () => {
   it.each(PLAN_IDS.flatMap((planId) => INTERVALS.map((interval) => [planId, interval] as const)))(
@@ -61,5 +61,15 @@ describe('checkoutSessionParams', () => {
     expect(params).not.toHaveProperty('customer');
     expect(params).not.toHaveProperty('success_url');
     expect(params).not.toHaveProperty('cancel_url');
+  });
+});
+
+describe('publicOrigin', () => {
+  it('prefers the configured origin over the request, without a trailing slash', () => {
+    expect(publicOrigin('https://bulu.example/', 'https://evil.example')).toBe('https://bulu.example');
+  });
+
+  it.each([undefined, ''])('falls back to the request origin when unset (%j)', (appOrigin) => {
+    expect(publicOrigin(appOrigin, 'http://localhost:4242')).toBe('http://localhost:4242');
   });
 });

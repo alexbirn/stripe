@@ -1,11 +1,12 @@
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from '@stripe/react-stripe-js';
+import type { Stripe } from '@stripe/stripe-js';
 import { useEffect, useRef, useState } from 'react';
 import type { Interval, PlanId } from '../../shared/plans';
 import { createCheckoutSession } from '../api';
 import { getStripe } from '../stripe';
 import { ErrorState } from './ErrorState';
 
-type PanelState = { state: 'loading' } | { state: 'error' } | { state: 'ready'; clientSecret: string };
+type PanelState = { state: 'loading' } | { state: 'error' } | { state: 'ready'; stripe: Stripe; clientSecret: string };
 
 // React StrictMode runs effects twice in dev. Sharing the in-flight request per plan, interval and attempt keeps that to
 // one Checkout Session. Settled requests are dropped, so a later visit always gets a fresh session.
@@ -32,22 +33,26 @@ interface Props {
  * an empty iframe (AC-8).
  */
 export function PaymentPanel({ planId, interval }: Props) {
-  const stripe = getStripe();
+  // Without a publishable key there is no form to show and retrying can't help (AC-10).
+  const configured = getStripe() !== null;
   const [panel, setPanel] = useState<PanelState>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const region = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (!stripe) return;
+    // Read per attempt: a failed Stripe.js load is forgotten, so Try again loads it afresh.
+    const stripePromise = getStripe();
+    if (!stripePromise) return;
     let active = true;
-    requestClientSecret(planId, interval, attempt).then(
-      (clientSecret) => active && setPanel({ state: 'ready', clientSecret }),
+    // Stripe.js blocked or offline is a failure too, never a blank provider.
+    Promise.all([stripePromise, requestClientSecret(planId, interval, attempt)]).then(
+      ([stripe, clientSecret]) => active && setPanel(stripe ? { state: 'ready', stripe, clientSecret } : { state: 'error' }),
       () => active && setPanel({ state: 'error' }),
     );
     return () => {
       active = false;
     };
-  }, [stripe, planId, interval, attempt]);
+  }, [planId, interval, attempt]);
 
   function retry() {
     region.current?.focus();
@@ -55,12 +60,11 @@ export function PaymentPanel({ planId, interval }: Props) {
     setAttempt((n) => n + 1);
   }
 
-  // Without a publishable key there is no form to show (AC-10): say so rather than render a broken iframe.
-  const failed = !stripe || panel.state === 'error';
+  const failed = !configured || panel.state === 'error';
 
   return (
     <section ref={region} tabIndex={-1} className="checkout__payment" aria-label="Payment" aria-busy={!failed && panel.state === 'loading'}>
-      {failed && <ErrorState message="Payment is temporarily unavailable." onRetry={retry} />}
+      {failed && <ErrorState message="Payment is temporarily unavailable." onRetry={configured ? retry : undefined} />}
       {!failed && panel.state === 'loading' && (
         <>
           <p className="visually-hidden" role="status">
@@ -69,8 +73,8 @@ export function PaymentPanel({ planId, interval }: Props) {
           <div className="skeleton payment-panel__placeholder" />
         </>
       )}
-      {stripe && panel.state === 'ready' && (
-        <EmbeddedCheckoutProvider key={panel.clientSecret} stripe={stripe} options={{ clientSecret: panel.clientSecret }}>
+      {configured && panel.state === 'ready' && (
+        <EmbeddedCheckoutProvider key={panel.clientSecret} stripe={panel.stripe} options={{ clientSecret: panel.clientSecret }}>
           <EmbeddedCheckout className="payment-panel__form" />
         </EmbeddedCheckoutProvider>
       )}

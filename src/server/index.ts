@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ApiError, CheckoutSessionResponse } from '../shared/plans.js';
 import { createCatalog, fetchLivePrices, logSafeReason } from './catalog.js';
-import { checkoutSessionParams, parseCheckoutRequest } from './checkout.js';
+import { checkoutSessionParams, parseCheckoutRequest, publicOrigin } from './checkout.js';
 import { getStripe } from './stripe.js';
 
 // Express exists only because Checkout Sessions must be created with the Stripe secret key,
@@ -16,7 +16,8 @@ function sendError(res: Response, status: number, code: string, message: string)
   res.status(status).json({ error: { code, message } } satisfies ApiError);
 }
 
-// fly.io's proxy terminates TLS: trust its X-Forwarded-Proto so return_url is https in production.
+// fly.io's proxy terminates TLS: trust its X-Forwarded-Proto so the request-derived origin (used when APP_ORIGIN is
+// unset) is https behind it.
 app.set('trust proxy', 1);
 app.use(express.json());
 
@@ -42,7 +43,7 @@ app.post('/api/checkout-sessions', async (req, res) => {
   }
   try {
     const priceId = await catalog.priceId(choice.planId, choice.interval);
-    const origin = `${req.protocol}://${req.get('host')}`;
+    const origin = publicOrigin(process.env.APP_ORIGIN, `${req.protocol}://${req.get('host')}`);
     const session = await getStripe().checkout.sessions.create(checkoutSessionParams({ priceId, origin }));
     if (!session.client_secret) throw new Error('Checkout Session has no client_secret');
     res.json({ clientSecret: session.client_secret } satisfies CheckoutSessionResponse);
@@ -62,6 +63,11 @@ const apiErrorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   // express.json() rejects a malformed body before any route runs.
   if (error?.type === 'entity.parse.failed') {
     sendError(res, 400, 'invalid_json', 'The request body is not valid JSON.');
+    return;
+  }
+  // Other body-parser client errors (too large, bad encoding): keep their 4xx status, not their message.
+  if (error?.expose === true && typeof error.status === 'number' && error.status >= 400 && error.status < 500) {
+    sendError(res, error.status, 'invalid_request', 'The request body could not be read.');
     return;
   }
   console.error('Unhandled API error:', error instanceof Error ? error.message : error);

@@ -1,5 +1,6 @@
 interface Props {
-  onRetry: () => void;
+  /** Omit when retrying can't help: no Try again button is shown. */
+  onRetry?: () => void;
   message?: string;
 }
 
@@ -8,9 +9,11 @@ export function ErrorState({ onRetry, message = 'Plans are temporarily unavailab
   return (
     <div className="error-state" role="status">
       <p className="error-state__message">{message}</p>
-      <button type="button" className="button" onClick={onRetry}>
-        Try again
-      </button>
+      {onRetry && (
+        <button type="button" className="button" onClick={onRetry}>
+          Try again
+        </button>
+      )}
     </div>
   );
 }

@@ -11,6 +11,8 @@ plan, choose monthly or annual billing, subscribe, and see a confirmed success p
 # .env (gitignored) needs two Stripe TEST-mode keys from https://dashboard.stripe.com/test/apikeys:
 #   STRIPE_SECRET_KEY=sk_test_...            server and seed only (or an rk_test_ key with Products/Prices write)
 #   VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...  inlined into the client at build time
+# Optional:
+#   APP_ORIGIN=https://...                   public origin used for Checkout's return_url; defaults to the request's origin (dev)
 npm install
 npm run seed             # create or reconcile the 3 plans and 6 prices in your Stripe test account
 npm run dev              # web http://localhost:5173 · api http://localhost:4242

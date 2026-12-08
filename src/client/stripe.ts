@@ -8,6 +8,10 @@ let stripe: Promise<Stripe | null> | undefined;
 /** Stripe.js, loaded once per page, or null when the build has no publishable key. */
 export function getStripe(): Promise<Stripe | null> | null {
   if (!publishableKey) return null;
-  stripe ??= loadStripe(publishableKey);
+  stripe ??= loadStripe(publishableKey).catch((error: unknown) => {
+    // Forget a failed load (ad blocker, offline) so Try again fetches Stripe.js again.
+    stripe = undefined;
+    throw error;
+  });
   return stripe;
 }

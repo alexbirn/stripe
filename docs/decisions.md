@@ -195,7 +195,7 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
 - **Session:**
   - `mode: 'subscription'` and `ui_mode: 'embedded_page'`;
   - one line item at quantity 1;
-  - `return_url` from the request origin (`/return?session_id={CHECKOUT_SESSION_ID}`);
+  - `return_url` from `APP_ORIGIN` in production (set in `fly.toml`), else the request origin in dev (`/return?session_id={CHECKOUT_SESSION_ID}`). Amended 2026-12-07 after code review: the `Host` header is client-controlled;
   - `adaptive_pricing: { enabled: false }` (D-7);
   - no pre-created Customer (Checkout creates it).
 - **Errors:** invalid input → 400 `invalid_plan`; malformed JSON → 400 `invalid_json`; catalog or Stripe failure → 503 `checkout_unavailable`.
@@ -207,5 +207,6 @@ Format: `D-n · date · status` → Decision / Alternatives / Why.
 - **Decision:** the methods offered are Cards (plus Apple Pay and Google Pay on supporting devices), Link, Cash App Pay, Klarna and Amazon Pay.
 - **PayPal is left out:** it wasn't available to this account.
 - **Klarna and Amazon Pay are kept:** they were already on in the Dashboard, and the user chose to keep them.
+- **Link's "Bank" (Instant Bank Payments) is kept:** Stripe's Link panel says it gives "instant confirmation", so it fits D-7's instant-access rule. ACH Direct Debit stays off.
 - **Seen on a live session (2026-12-07):** `payment_method_types` = `card, klarna, link, cashapp, amazon_pay`.
 - **Why:** D-7 still holds (the Dashboard decides, there's no list in code). This records what the account actually offers.

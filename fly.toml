@@ -10,6 +10,8 @@ primary_region = "iad"
 [env]
   NODE_ENV = "production"
   PORT = "8080"
+  # Checkout's return_url origin, so it never comes from the client-controlled Host header.
+  APP_ORIGIN = "https://bulu-demo.fly.dev"
 
 # One always-on Machine, HTTPS only (D-14).
 [http_service]
